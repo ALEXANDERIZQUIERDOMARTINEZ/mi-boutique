@@ -480,7 +480,7 @@ function renderOrderSummary() {
             totalUnidades += cantidad;
             const detalle = f.talla ? `${formatCardColorName(f.color)} · talla ${f.talla}` : formatCardColorName(f.color);
             const vc = (p.variantes_color || []).find(v => (v.nombre || '').toLowerCase().trim() === f.color.toLowerCase().trim());
-            const swatchStyle = vc ? getColorSwatchStyle(vc) : `background-color:${getColorHex(f.color)};`;
+            const swatchStyle = vc ? getColorSwatchStyle(vc) : `background:${getColorHex(f.color)};`;
             return `
                 <div class="mayor-summary-row">
                     <span class="mayor-summary-row-left">
@@ -714,7 +714,7 @@ function renderFilaHtml(p, fila, idx, tallas) {
         </div>` : '';
 
     const vc = (p.variantes_color || []).find(v => (v.nombre || '').toLowerCase().trim() === fila.color.toLowerCase().trim());
-    const swatchStyle = vc ? getColorSwatchStyle(vc) : `background-color:${getColorHex(fila.color)};`;
+    const swatchStyle = vc ? getColorSwatchStyle(vc) : `background:${getColorHex(fila.color)};`;
 
     return `
         <div class="mayor-selected-item">
@@ -770,7 +770,7 @@ function buildCardColorsHtml(p) {
     const variantesColor = p.variantes_color || [];
     const itemsHtml = colores.map(({ color, stock }) => {
         const vc = variantesColor.find(v => (v.nombre || '').toLowerCase().trim() === color.toLowerCase().trim());
-        const swatchStyle = vc ? getColorSwatchStyle(vc) : `background-color:${getColorHex(color)};`;
+        const swatchStyle = vc ? getColorSwatchStyle(vc) : `background:${getColorHex(color)};`;
         const sel = seleccion.get(color);
         return `
             <button type="button" class="mayor-card-color-item mayor-swatch-btn${sel ? ' is-selected' : ''}" data-id="${p.id}" data-color="${color.replace(/"/g, '&quot;')}">
@@ -842,7 +842,7 @@ function buildCardColorsPreviewHtml(p) {
     const variantesColor = p.variantes_color || [];
     const filasHtml = colores.map(({ color, stock }) => {
         const vc = variantesColor.find(v => (v.nombre || '').toLowerCase().trim() === color.toLowerCase().trim());
-        const swatchStyle = vc ? getColorSwatchStyle(vc) : `background-color:${getColorHex(color)};`;
+        const swatchStyle = vc ? getColorSwatchStyle(vc) : `background:${getColorHex(color)};`;
         const isLow = stock <= CARD_COLOR_LOW_STOCK;
         return `<li class="mayor-card-color-row"><span class="color-swatch-circle mayor-card-color-dot" style="${swatchStyle}"></span><span class="mayor-card-color-name">${formatCardColorName(color)}</span><span class="mayor-card-color-qty${isLow ? ' is-low' : ''}">${stock} und.</span></li>`;
     }).join('');
