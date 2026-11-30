@@ -267,17 +267,21 @@ function pintarDashboard() {
     const prendas = activos.reduce((s, p) => s + prendasDe(p), 0);
 
     panel.classList.toggle('has-late', atrasados > 0);
-    document.getElementById('fdb-bp-subtitulo').textContent = atrasados
-        ? `¡${atrasados} pedido${atrasados === 1 ? '' : 's'} atrasado${atrasados === 1 ? '' : 's'}! Revisa las entregas`
-        : `${activos.length} en curso · ${prendas} prendas por fabricar y entregar`;
+    document.getElementById('fdb-bp-subtitulo').textContent =
+        `${activos.length} pedido${activos.length === 1 ? '' : 's'} en curso · ${prendas} prenda${prendas === 1 ? '' : 's'}`;
 
-    const stat = (valor, label, clase = '') => `<div class="fdb-bp-stat ${clase}"><strong>${valor}</strong><span>${label}</span></div>`;
-    document.getElementById('fdb-bp-stats').innerHTML =
-        stat(activos.length, 'En curso') +
-        stat(atrasados, 'Atrasados', atrasados ? 'is-late' : '') +
-        stat(semana, 'Se entregan esta semana', semana ? 'is-soon' : '') +
-        stat(sinAnticipo, 'Esperando anticipo', sinAnticipo ? 'is-wait' : '') +
-        stat(moneda.format(porCobrar), 'Por cobrar', 'is-money');
+    // Solo los avisos que importan (sin mostrar ceros)
+    const hoy = activos.filter(p => diasHasta(fechaDe(p)) === 0).length;
+    const semanaSinHoy = semana - hoy;
+    const pill = (texto, clase, icono) => `<span class="fdb-bp-pill ${clase}"><i class="bi ${icono}"></i>${texto}</span>`;
+    const pills = [];
+    if (atrasados) pills.push(pill(`${atrasados} atrasado${atrasados === 1 ? '' : 's'}`, 'is-late', 'bi-exclamation-triangle-fill'));
+    if (hoy) pills.push(pill(`${hoy} se entrega${hoy === 1 ? '' : 'n'} hoy`, 'is-today', 'bi-alarm'));
+    if (semanaSinHoy) pills.push(pill(`${semanaSinHoy} esta semana`, 'is-soon', 'bi-calendar-event'));
+    if (sinAnticipo) pills.push(pill(`${sinAnticipo} sin anticipo`, 'is-wait', 'bi-hourglass-split'));
+    if (porCobrar > 0) pills.push(pill(`${moneda.format(porCobrar)} por cobrar`, 'is-money', 'bi-cash-coin'));
+    if (!pills.length) pills.push(pill('Todo al día', 'is-ok', 'bi-check2-circle'));
+    document.getElementById('fdb-bp-stats').innerHTML = pills.join('');
 
     const bloqueDia = (p) => {
         const f = fechaDe(p), d = diasHasta(f);
@@ -290,15 +294,15 @@ function pintarDashboard() {
     document.getElementById('fdb-bp-lista').innerHTML = activos.slice(0, 6).map(p => {
         const total = num(p.total), pagado = pagadoDe(p), saldo = saldoDe(p);
         const pct = total > 0 ? Math.min(100, Math.round(pagado / total * 100)) : 0;
-        const nombres = (p.items || []).slice(0, 2).map(it => esc(it.nombre)).join(', ') + ((p.items || []).length > 2 ? '…' : '');
+        const unicos = [...new Set((p.items || []).map(it => (it.nombre || '').trim()).filter(Boolean))];
+        const nombres = unicos.slice(0, 2).map(esc).join(', ') + (unicos.length > 2 ? ` y ${unicos.length - 2} más` : '');
         return `<button type="button" class="fdb-bp-row" data-id="${p.id}">
             ${bloqueDia(p)}
             <span class="fdb-bp-main">
                 <strong>${esc(p.cliente?.nombre || 'Sin nombre')}</strong>
                 <small class="fdb-bp-items">${prendasDe(p)} prendas · ${nombres}</small>
-                ${chipEstado(p.estado)}
+                <span class="fdb-bp-meta">${chipEstado(p.estado)}<small>${saldo > 0 ? `Saldo <b>${moneda.format(saldo)}</b>` : '<b class="fdb-bp-paid"><i class="bi bi-check-circle-fill"></i> Pagado</b>'}</small></span>
                 <span class="fdb-bp-pay"><span style="width:${pct}%"></span></span>
-                <small>${saldo > 0 ? `Saldo <b>${moneda.format(saldo)}</b>` : '<b class="text-success">Pagado completo</b>'}</small>
             </span>
         </button>`;
     }).join('') + (activos.length > 6 ? `<a href="#bajo-pedido" class="fdb-bp-more">+${activos.length - 6} pedidos más <i class="bi bi-arrow-right"></i></a>` : '');
