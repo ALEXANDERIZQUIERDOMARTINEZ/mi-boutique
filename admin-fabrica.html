@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="admin-styles.css?v=2.6.4">
     <!-- Tema de Fábrica: mismos colores, letra (Poppins) y estilo limpio que
          la tienda mayorista (mayor.html). Solo lo carga este panel. -->
-    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.36">
+    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.40">
 
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <meta name="theme-color" content="#D988B9">
@@ -76,6 +76,9 @@
                 </a>
                 <a class="rail-link" href="#registrar-venta" data-tooltip="Registrar Venta" data-permiso="ventas_crear">
                     <i class="bi bi-plus-circle"></i><span>Registrar Venta</span>
+                </a>
+                <a class="rail-link" href="#bajo-pedido" data-tooltip="Bajo pedido" data-permiso="fabrica_gestionar">
+                    <i class="bi bi-scissors"></i><span>Bajo pedido</span>
                 </a>
                 <a class="rail-link" href="#clientes-fabrica" data-tooltip="Clientes" data-permiso="clientes_ver">
                     <i class="bi bi-people"></i><span>Clientes</span>
@@ -243,6 +246,19 @@
                         </span>
                         <i class="bi bi-chevron-right"></i>
                     </a>
+
+                    <!-- Recordatorio: pedidos bajo pedido en curso (solo si hay) -->
+                    <section class="db-panel fdb-bp" id="fdb-bajo-pedido" data-permiso="fabrica_gestionar" hidden>
+                        <div class="fdb-inv-head">
+                            <span class="fdb-label"><i class="bi bi-scissors me-1"></i>Bajo pedido</span>
+                            <a href="#bajo-pedido" class="fdb-link fdb-bp-ver">Ver todos <i class="bi bi-chevron-right"></i></a>
+                        </div>
+                        <div class="fdb-bp-top">
+                            <div class="fdb-bp-chips" id="fdb-bp-resumen"></div>
+                            <div class="fdb-bp-cobrar"><small>Por cobrar</small><strong id="fdb-bp-cobrar">$0</strong></div>
+                        </div>
+                        <div class="fdb-bp-list" id="fdb-bp-lista"></div>
+                    </section>
 
                     <!-- Inventario -->
                     <section class="db-panel fdb-inv">
@@ -1145,6 +1161,34 @@
         </div>
 
         <!-- ══ CLIENTES ══ -->
+        <!-- ═══════════════════════════════════════════════════════════════════
+             SECCIÓN: BAJO PEDIDO — prendas por encargo (del catálogo o fuera
+             de él), con anticipo para empezar a fabricar, saldo al final y
+             fecha de entrega. Lógica en src/admin/bajo-pedido.js.
+             ═══════════════════════════════════════════════════════════════════ -->
+        <div class="tab-pane fade" id="bajo-pedido">
+            <div class="bp-head">
+                <div>
+                    <h1 class="bp-title">Bajo pedido</h1>
+                    <p class="bp-subtitle" id="bp-resumen">Cargando…</p>
+                </div>
+                <button type="button" class="btn btn-primary" id="bp-btn-nuevo"><i class="bi bi-plus-lg me-1"></i>Nuevo pedido</button>
+            </div>
+            <div class="bp-toolbar">
+                <div class="bp-filtros" id="bp-filtros">
+                    <button type="button" data-filtro="activos" class="active">En curso <span class="bp-count"></span></button>
+                    <button type="button" data-filtro="atrasados">Atrasados <span class="bp-count"></span></button>
+                    <button type="button" data-filtro="entregados">Entregados <span class="bp-count"></span></button>
+                    <button type="button" data-filtro="cancelados">Cancelados <span class="bp-count"></span></button>
+                    <button type="button" data-filtro="todos">Todos <span class="bp-count"></span></button>
+                </div>
+                <input type="search" class="form-control form-control-sm bp-buscar" id="bp-buscar" placeholder="Buscar cliente, prenda o #">
+            </div>
+            <div class="bp-lista" id="bp-lista">
+                <div class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm"></span></div>
+            </div>
+        </div>
+
         <div class="tab-pane fade" id="clientes-fabrica">
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <h1 class="h2 mb-0"><i class="bi bi-people me-2"></i>Clientes</h1>
@@ -2094,6 +2138,7 @@
 
     <script type="module" src="admin-fabrica.js?v=2.3.1"></script>
     <script type="module" src="admin-fabrica-auth-init.js?v=1.3.4"></script>
+    <script type="module" src="src/admin/bajo-pedido.js?v=1"></script>
 
     <!-- ══ Navegación entre pestañas (rail + móvil) — misma lógica que admin.html, recortada ══ -->
     <script>
