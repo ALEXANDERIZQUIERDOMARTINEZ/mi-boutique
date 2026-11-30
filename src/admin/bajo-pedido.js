@@ -264,20 +264,44 @@ function pintarDashboard() {
     const semana = activos.filter(p => { const d = diasHasta(fechaDe(p)); return d !== null && d >= 0 && d <= 7; }).length;
     const sinAnticipo = activos.filter(p => p.estado === 'esperando_anticipo').length;
     const porCobrar = activos.reduce((s, p) => s + saldoDe(p), 0);
-    const partes = [];
-    if (atrasados) partes.push(`<span class="bp-due is-late">${atrasados} atrasado${atrasados === 1 ? '' : 's'}</span>`);
-    if (semana) partes.push(`<span class="bp-due is-soon">${semana} esta semana</span>`);
-    if (sinAnticipo) partes.push(`<span class="bp-due is-none">${sinAnticipo} sin anticipo</span>`);
-    document.getElementById('fdb-bp-resumen').innerHTML = partes.join('') || `<span class="bp-due">${activos.length} en curso</span>`;
-    document.getElementById('fdb-bp-cobrar').textContent = moneda.format(porCobrar);
-    document.getElementById('fdb-bp-lista').innerHTML = activos.slice(0, 4).map(p => {
-        const f = fechaDe(p);
+    const prendas = activos.reduce((s, p) => s + prendasDe(p), 0);
+
+    panel.classList.toggle('has-late', atrasados > 0);
+    document.getElementById('fdb-bp-subtitulo').textContent = atrasados
+        ? `¡${atrasados} pedido${atrasados === 1 ? '' : 's'} atrasado${atrasados === 1 ? '' : 's'}! Revisa las entregas`
+        : `${activos.length} en curso · ${prendas} prendas por fabricar y entregar`;
+
+    const stat = (valor, label, clase = '') => `<div class="fdb-bp-stat ${clase}"><strong>${valor}</strong><span>${label}</span></div>`;
+    document.getElementById('fdb-bp-stats').innerHTML =
+        stat(activos.length, 'En curso') +
+        stat(atrasados, 'Atrasados', atrasados ? 'is-late' : '') +
+        stat(semana, 'Se entregan esta semana', semana ? 'is-soon' : '') +
+        stat(sinAnticipo, 'Esperando anticipo', sinAnticipo ? 'is-wait' : '') +
+        stat(moneda.format(porCobrar), 'Por cobrar', 'is-money');
+
+    const bloqueDia = (p) => {
+        const f = fechaDe(p), d = diasHasta(f);
+        if (d === null) return `<div class="fdb-bp-date is-none"><i class="bi bi-calendar-x"></i><small>Sin fecha</small></div>`;
+        const mes = f.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '');
+        const clase = d < 0 ? 'is-late' : d === 0 ? 'is-today' : d <= 7 ? 'is-soon' : '';
+        const texto = d < 0 ? `Hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'HOY' : d === 1 ? 'Mañana' : `En ${d} días`;
+        return `<div class="fdb-bp-date ${clase}"><span class="fdb-bp-day">${f.getDate()}</span><span class="fdb-bp-month">${mes}</span><small>${texto}</small></div>`;
+    };
+    document.getElementById('fdb-bp-lista').innerHTML = activos.slice(0, 6).map(p => {
+        const total = num(p.total), pagado = pagadoDe(p), saldo = saldoDe(p);
+        const pct = total > 0 ? Math.min(100, Math.round(pagado / total * 100)) : 0;
+        const nombres = (p.items || []).slice(0, 2).map(it => esc(it.nombre)).join(', ') + ((p.items || []).length > 2 ? '…' : '');
         return `<button type="button" class="fdb-bp-row" data-id="${p.id}">
-            <span class="fdb-bp-main"><strong>${esc(p.cliente?.nombre || 'Sin nombre')}</strong>
-                <small>${prendasDe(p)} prendas · ${ESTADOS[p.estado].label}${f ? ' · ' + fechaCorta.format(f) : ''}</small></span>
-            ${chipEntrega(p)}
+            ${bloqueDia(p)}
+            <span class="fdb-bp-main">
+                <strong>${esc(p.cliente?.nombre || 'Sin nombre')}</strong>
+                <small class="fdb-bp-items">${prendasDe(p)} prendas · ${nombres}</small>
+                ${chipEstado(p.estado)}
+                <span class="fdb-bp-pay"><span style="width:${pct}%"></span></span>
+                <small>${saldo > 0 ? `Saldo <b>${moneda.format(saldo)}</b>` : '<b class="text-success">Pagado completo</b>'}</small>
+            </span>
         </button>`;
-    }).join('') + (activos.length > 4 ? `<div class="fdb-bp-more">+${activos.length - 4} más</div>` : '');
+    }).join('') + (activos.length > 6 ? `<a href="#bajo-pedido" class="fdb-bp-more">+${activos.length - 6} pedidos más <i class="bi bi-arrow-right"></i></a>` : '');
 }
 
 function irASeccion() {
@@ -709,7 +733,7 @@ function prepararUI() {
             if (p) { irASeccion(); abrirDetalle(p); }
             return;
         }
-        if (e.target.closest('.fdb-bp-ver')) { e.preventDefault(); irASeccion(); }
+        if (e.target.closest(".fdb-bp-ver, .fdb-bp-more")) { e.preventDefault(); irASeccion(); }
     });
 }
 
