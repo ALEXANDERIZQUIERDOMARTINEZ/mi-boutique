@@ -4824,6 +4824,7 @@ body.dark-mode .bp-pay-hint { color: #f2c46b; }
 .bp-pagos li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border-subtle); font-size: 0.85rem; }
 
 /* Dashboard: recordatorio */
+.db-fabrica .fdb-bp { padding: 0.9rem 1.1rem 0.6rem; }
 .db-fabrica .fdb-bp-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem; margin: 0.35rem 0 0.6rem; }
 .db-fabrica .fdb-bp-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .db-fabrica .fdb-bp-cobrar { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }

@@ -720,6 +720,13 @@ function iniciar() {
         pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         pintarSeccion();
         pintarDashboard();
+        // Para el Dashboard: cada pago cuenta como dinero recibido el día en
+        // que entró (ver calcularVentasFabrica en admin-fabrica.js).
+        window.bajoPedidoPagos = pedidos.flatMap(p => (p.pagos || []).map(pg => ({
+            fecha: pg.fecha?.toDate ? pg.fecha.toDate() : null,
+            monto: num(pg.monto)
+        }))).filter(pg => pg.fecha && pg.monto > 0);
+        window.dispatchEvent(new Event('bajoPedido:pagos'));
     }, (err) => {
         console.error('Bajo pedido: no se pudo cargar', err);
         const cont = document.getElementById('bp-lista');
