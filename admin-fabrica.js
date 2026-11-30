@@ -430,6 +430,21 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
     // recargar. Como el rango cambia con los botones, se guarda la función
     // para cancelar el listener anterior antes de suscribirse al nuevo.
     let cancelarListenerVentasFabrica = null;
+    // Pagos de pedidos "Bajo pedido" (anticipos, abonos y saldos): dinero que
+    // entra el día del pago, así que suma en "Ventas de hoy" y en la barra de
+    // ese día. Los publica src/admin/bajo-pedido.js en window.bajoPedidoPagos.
+    let repintarConBajoPedido = null;
+    window.addEventListener('bajoPedido:pagos', () => repintarConBajoPedido?.());
+    function sumarPagosBajoPedido(desde, hasta, porDia, claveDia) {
+        let total = 0, cantidad = 0;
+        (window.bajoPedidoPagos || []).forEach(pg => {
+            if (pg.fecha < desde || pg.fecha >= hasta) return;
+            if (porDia) porDia.set(claveDia(pg.fecha), (porDia.get(claveDia(pg.fecha)) || 0) + pg.monto);
+            total += pg.monto;
+            cantidad++;
+        });
+        return { total, cantidad };
+    }
     function calcularVentasFabrica(rango) {
         if (cancelarListenerVentasFabrica) { cancelarListenerVentasFabrica(); cancelarListenerVentasFabrica = null; }
 
@@ -454,7 +469,14 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             where('timestamp', '<', Timestamp.fromDate(fin)),
             orderBy('timestamp', 'desc')
         );
-        cancelarListenerVentasFabrica = onSnapshot(q, async (snapshot) => {
+        let ultimoSnapshot = null;
+        repintarConBajoPedido = () => { if (ultimoSnapshot) pintar(ultimoSnapshot); };
+        cancelarListenerVentasFabrica = onSnapshot(q, (snapshot) => { ultimoSnapshot = snapshot; pintar(snapshot); }, (error) => {
+            console.error('Error al calcular ventas del dashboard de fábrica:', error);
+            const el = document.getElementById('fdb-ventas-periodo');
+            if (el) el.textContent = 'Error';
+        });
+        async function pintar(snapshot) {
             let totalRecibido = 0;
             let ventasContadas = 0;
             // Total recibido por día (clave = fecha local AAAA-M-D) para el gráfico.
@@ -471,11 +493,18 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                 totalRecibido += recibido;
                 ventasContadas++;
             });
+            const totalVentas = totalRecibido;
+            // Pagos de bajo pedido: los de la semana van al gráfico; los del
+            // período, al total.
+            sumarPagosBajoPedido(inicioSemana, inicio, porDia, claveDia);
+            const bajoPedido = sumarPagosBajoPedido(inicio, fin, porDia, claveDia);
+            totalRecibido += bajoPedido.total;
 
             document.getElementById('fdb-ventas-periodo').textContent = formatoMonedaDashboard.format(totalRecibido);
-            document.getElementById('fdb-ventas-count').textContent = `${ventasContadas} ${ventasContadas === 1 ? 'venta' : 'ventas'}`;
+            document.getElementById('fdb-ventas-count').textContent = `${ventasContadas} ${ventasContadas === 1 ? 'venta' : 'ventas'}` +
+                (bajoPedido.cantidad ? ` + ${bajoPedido.cantidad} pago${bajoPedido.cantidad === 1 ? '' : 's'} bajo pedido (${formatoMonedaDashboard.format(bajoPedido.total)})` : '');
             const ticketEl = document.getElementById('fdb-ticket-promedio');
-            if (ticketEl) ticketEl.textContent = formatoMonedaDashboard.format(ventasContadas ? Math.round(totalRecibido / ventasContadas) : 0);
+            if (ticketEl) ticketEl.textContent = formatoMonedaDashboard.format(ventasContadas ? Math.round(totalVentas / ventasContadas) : 0);
 
             // Mini gráfico de los últimos 7 días (hoy resaltado) + "Ayer".
             const barrasEl = document.getElementById('fdb-week-bars');
@@ -528,6 +557,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                     const mov = movDoc.data();
                     const fechaMov = mov.fecha?.toDate ? mov.fecha.toDate() : (mov.timestamp?.toDate ? mov.timestamp.toDate() : null);
                     if (!fechaMov || fechaMov < inicio || fechaMov >= fin) return;
+                    if (mov.origen === 'bajo_pedido') return; // ya sumado en totalRecibido
 
                     const monto = parseFloat(mov.monto) || 0;
                     if (mov.tipo === 'gasto') gastosOperativos += monto;
@@ -564,11 +594,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                     }
                 }
             }
-        }, (error) => {
-            console.error('Error al calcular ventas del dashboard de fábrica:', error);
-            const el = document.getElementById('fdb-ventas-periodo');
-            if (el) el.textContent = 'Error';
-        });
+        }
     }
 
     document.querySelectorAll('#dashboard .db2-range-btn').forEach(btn => {
