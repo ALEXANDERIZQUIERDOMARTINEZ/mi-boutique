@@ -4537,6 +4537,28 @@ document.addEventListener('DOMContentLoaded', () => {
     // vez de dejar las tarjetas en "0" sin explicación (mismo criterio que
     // el salvavidas de la tienda pública en app.js).
     // ================================================================
+    // Filtro para listeners con { includeMetadataChanges: true }. Firestore
+    // puede entregar primero un resultado vacío "de caché" (se ignora para no
+    // pintar un falso 0), pero si el servidor confirma que de verdad está
+    // vacío (p. ej. 0 ventas hoy o 0 apartados), SIN includeMetadataChanges
+    // no vuelve a avisar: la tarjeta nunca se daba por cargada y salía el
+    // aviso de "conexión lenta" aunque todo ya había cargado. Con este
+    // filtro: se procesa el primer resultado real (aunque esté vacío) y se
+    // saltan los avisos que solo cambian metadatos.
+    function crearFiltroSnapshot() {
+        const estado = { procesado: false, servidorVisto: false };
+        return (snapshot) => {
+            const deCache = snapshot.metadata.fromCache;
+            if (deCache && snapshot.empty) return false;
+            const soloMetadatos = snapshot.docChanges().length === 0;
+            if (soloMetadatos && estado.procesado && (deCache || estado.servidorVisto)) return false;
+            estado.procesado = true;
+            if (!deCache) estado.servidorVisto = true;
+            return true;
+        };
+    }
+    window.crearFiltroSnapshotDashboard = crearFiltroSnapshot;
+
     const dashboardSlowBannerEl = document.getElementById('dashboard-slow-banner');
     const dashboardListosPendientes = new Set(['productos', 'apartados', 'ventasRango']);
     let dashboardPrimeraCargaLista = false;
@@ -4691,7 +4713,8 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             // Escuchar cambios en tiempo real
-            unsubscribeVentasRango = onSnapshot(q,
+            const procesarVentasRango = crearFiltroSnapshot();
+            unsubscribeVentasRango = onSnapshot(q, { includeMetadataChanges: true },
                 async (snapshot) => {
                     // Una reconexión de red (celular con señal inestable) puede
                     // entregar primero un snapshot vacío "fromCache" un instante
@@ -4699,7 +4722,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // para corregirse sola un segundo después. Se ignora ese caso
                     // vacío-de-caché y se espera al snapshot real (del servidor o
                     // ya con datos) en vez de pintar el falso cero.
-                    if (snapshot.metadata.fromCache && snapshot.empty) return;
+                    if (!procesarVentasRango(snapshot)) return;
                     marcarDashboardListo('ventasRango');
 
                     let totalDineroRecibido = 0;
@@ -4864,12 +4887,13 @@ document.addEventListener('DOMContentLoaded', () => {
             // en vez de traer también todo el historial ya cerrado evita
             // descargar cada vez más datos a medida que crece la tienda.
             const qApartadosPendientes = query(apartadosCollection, where('estado', '==', 'Pendiente'));
-            onSnapshot(qApartadosPendientes,
+            const procesarApartados = crearFiltroSnapshot();
+            onSnapshot(qApartadosPendientes, { includeMetadataChanges: true },
                 (snapshot) => {
                     // Ver el mismo guard en calcularVentasRango: ignora el snapshot
                     // vacío "fromCache" que a veces llega un instante antes del real
                     // tras una reconexión, para no pintar un falso "0 apartados".
-                    if (snapshot.metadata.fromCache && snapshot.empty) return;
+                    if (!procesarApartados(snapshot)) return;
                     marcarDashboardListo('apartados');
                     let countActivos = 0;
                     let saldoTotal = 0;
@@ -5521,8 +5545,9 @@ document.addEventListener('DOMContentLoaded', () => {
             where('timestamp', '<', Timestamp.fromDate(fin)),
             orderBy('timestamp', 'desc')
         );
-        onSnapshot(q, async (snapshot) => {
-            if (snapshot.metadata.fromCache && snapshot.empty) return;
+        const procesarSemana = crearFiltroSnapshot();
+        onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
+            if (!procesarSemana(snapshot)) return;
             const porDia = new Map();
             const sumar = (fecha, monto) => porDia.set(claveDia(fecha), (porDia.get(claveDia(fecha)) || 0) + monto);
             snapshot.forEach(docSnap => {
