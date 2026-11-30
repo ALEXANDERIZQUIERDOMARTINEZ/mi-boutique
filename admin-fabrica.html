@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="admin-styles.css?v=2.6.4">
     <!-- Tema de Fábrica: mismos colores, letra (Poppins) y estilo limpio que
          la tienda mayorista (mayor.html). Solo lo carga este panel. -->
-    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.41">
+    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.42">
 
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <meta name="theme-color" content="#D988B9">
@@ -215,6 +215,21 @@
                     </a>
                 </header>
 
+                <!-- Recordatorio: pedidos BAJO PEDIDO en curso (solo si hay).
+                     A todo el ancho, debajo del saludo — ver src/admin/bajo-pedido.js -->
+                <section class="db-panel fdb-bp" id="fdb-bajo-pedido" data-permiso="fabrica_gestionar" hidden>
+                    <div class="fdb-bp-header">
+                        <span class="fdb-bp-icon"><i class="bi bi-scissors"></i></span>
+                        <div class="fdb-bp-heading">
+                            <h2>Pedidos bajo pedido</h2>
+                            <span id="fdb-bp-subtitulo">Entregas pendientes</span>
+                        </div>
+                        <a href="#bajo-pedido" class="fdb-bp-ver">Ver todos <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                    <div class="fdb-bp-stats" id="fdb-bp-stats"></div>
+                    <div class="fdb-bp-list" id="fdb-bp-lista"></div>
+                </section>
+
                 <!-- Ventas de hoy + últimos 7 días -->
                 <section class="db-panel fdb-sales">
                     <div class="fdb-sales-head">
@@ -246,19 +261,6 @@
                         </span>
                         <i class="bi bi-chevron-right"></i>
                     </a>
-
-                    <!-- Recordatorio: pedidos bajo pedido en curso (solo si hay) -->
-                    <section class="db-panel fdb-bp" id="fdb-bajo-pedido" data-permiso="fabrica_gestionar" hidden>
-                        <div class="fdb-inv-head">
-                            <span class="fdb-label"><i class="bi bi-scissors me-1"></i>Bajo pedido</span>
-                            <a href="#bajo-pedido" class="fdb-link fdb-bp-ver">Ver todos <i class="bi bi-chevron-right"></i></a>
-                        </div>
-                        <div class="fdb-bp-top">
-                            <div class="fdb-bp-chips" id="fdb-bp-resumen"></div>
-                            <div class="fdb-bp-cobrar"><small>Por cobrar</small><strong id="fdb-bp-cobrar">$0</strong></div>
-                        </div>
-                        <div class="fdb-bp-list" id="fdb-bp-lista"></div>
-                    </section>
 
                     <!-- Inventario -->
                     <section class="db-panel fdb-inv">
@@ -2138,7 +2140,7 @@
 
     <script type="module" src="admin-fabrica.js?v=2.3.2"></script>
     <script type="module" src="admin-fabrica-auth-init.js?v=1.3.4"></script>
-    <script type="module" src="src/admin/bajo-pedido.js?v=2"></script>
+    <script type="module" src="src/admin/bajo-pedido.js?v=3"></script>
 
     <!-- ══ Navegación entre pestañas (rail + móvil) — misma lógica que admin.html, recortada ══ -->
     <script>
