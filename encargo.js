@@ -208,7 +208,7 @@ function getColoresRegistrados(p) {
 
 function getSwatchStyle(p, colorName) {
     const vc = (p.variantes_color || []).find(v => (v.nombre || '').toLowerCase().trim() === (colorName || '').toLowerCase().trim());
-    return vc ? getColorSwatchStyle(vc) : `background-color:${getColorHex(colorName)};`;
+    return vc ? getColorSwatchStyle(vc) : `background:${getColorHex(colorName)};`;
 }
 
 // Grilla de colores reales: tocar un color lo agrega (cantidad 1) o lo quita

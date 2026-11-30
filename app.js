@@ -8,6 +8,8 @@ import { WHOLESALE_TIER_GROUPS, getHybridTierPrice, getBaseTierPrice, resolveWho
 import { resolveTenant } from './src/core/tenant-resolver.js?v=2';
 // Miniatura liviana para tarjetas y carrito (la foto completa pesa ~500 KB).
 import { urlMiniatura } from './src/core/miniaturas.js?v=1';
+// Reconocimiento de colores (bolitas): el mismo para tienda, mayorista y encargos.
+import { getColorHex, getColorSwatchStyle, formatColorLabel } from './color-utils.js?v=2';
 
 // *** CONFIGURACIÓN DE FIREBASE ***
 const firebaseConfig = {
@@ -169,115 +171,6 @@ let swipeGallery = {
 };
 let swipeListenersAttached = false;
 
-// ✅ MAPEO DE COLORES: Texto → Código Hex
-const COLOR_MAP = {
-    // Colores básicos
-    'rojo': '#E53935',
-    'roja': '#E53935',
-    'azul': '#1E88E5',
-    'verde': '#43A047',
-    'amarillo': '#FDD835',
-    'naranja': '#FB8C00',
-    'rosa': '#FF8DA1',
-    'morado': '#8E24AA',
-    'violeta': '#8E24AA',
-    'negro': '#212121',
-    'negra': '#212121',
-    'blanca': '#FFFFFF',
-    'blanco': '#FFFFFF',
-    'blanco 50%': '#F5F5F5',
-    'blanco50%': '#F5F5F5',
-    'negro%': '#424242',
-    'negro %': '#424242',
-    'gris': '#9E9E9E',
-    'cafe': '#6D4C41',
-    'café': '#6D4C41',
-    'cafe claro': '#a18262',
-    'café claro': '#a18262',
-    'marron': '#6D4C41',
-    'cafe oscuro': '#59412f',
-    'marrón': '#6D4C41',
-    'beige': '#D7CCC8',
-    'crema': '#FFF8E1',
-    
-    // Tonos de rojo
-    'rojo oscuro': '#C62828',
-    'rojo claro': '#EF5350',
-    'coral': '#FF6F61',
-    'salmon': '#FA8072',
-    'salmón': '#FA8072',
-    'fucsia': '#E91E63',
-    'magenta': '#E91E63',
-    
-    // Tonos de azul
-    'azul rey': '#1414b8',
-    'azul marino': '#0D47A1',
-    'azul oscuro': '#0D47A1',
-    'azul medio': '#1976D2',
-    'azul claro': '#64B5F6',
-    'azul bebe': '#64B5F6',
-    'azul bebé': '#64B5F6',
-    'celeste': '#81D4FA',
-    'turquesa': '#00ACC1',
-    'aguamarina': '#00BCD4',
-    'cyan': '#00BCD4',
-    
-    // Tonos de verde
-    'verde oscuro': '#2E7D32',
-    'verde claro': '#81C784',
-    'lima': '#CDDC39',
-    'oliva': '#7CB342',
-    'menta': '#80CBC4',
-    
-    // Tonos de morado
-    'morado oscuro': '#6A1B9A',
-    'morado claro': '#BA68C8',
-    'lavanda': '#B39DDB',
-    'lila': '#E1BEE7',
-    
-    // Tonos de rosa
-    'rosa claro': '#F48FB1',
-    'rosa fuerte': '#D81B60',
-    'rosado': '#F8BBD0',
-    'durazno': '#FFAB91',
-    'palo de rosa': '#E6C9C9',
-    
-    // Tonos de gris
-    'gris oscuro': '#424242',
-    'gris claro': '#E0E0E0',
-    'plata': '#BDBDBD',
-    'plateado': '#BDBDBD',
-    
-    // Otros colores
-    'dorado': '#FFD700',
-    'oro': '#FFD700',
-    'bronce': '#CD7F32',
-    'cobre': '#B87333',
-    'mostaza': '#E5AE0F',
-    'bordo': '#900C3F',
-    'vino tinto': '#722F37',
-    'terracota': '#CC5233',
-    'unico': '#9E9E9E',
-    'único': '#9E9E9E',
-    
-    // Estampados (color neutral)
-    'camel': '#bf8a3d',
-    'marfil': '#e1cc4f',
-    'estampado': '#9E9E9E',
-    'floral': '#9E9E9E',
-    'rayas': '#9E9E9E',
-    'puntos': '#9E9E9E',
-};
-
-// ✅ COLORES ESPECIALES CON GRADIENTES Y PATRONES
-const SPECIAL_COLORS = {
-    'animal print': 'radial-gradient(circle at 20% 50%, #C19A6B 0%, #C19A6B 15%, transparent 15%), radial-gradient(circle at 60% 30%, #8B6914 0%, #8B6914 12%, transparent 12%), radial-gradient(circle at 80% 70%, #C19A6B 0%, #C19A6B 15%, transparent 15%), linear-gradient(135deg, #DEB887 0%, #F4A460 100%)',
-    'blanco/negro': 'linear-gradient(to right, #FFFFFF 0%, #FFFFFF 50%, #212121 50%, #212121 100%)',
-    'blanco lineas beig': 'repeating-linear-gradient(45deg, #FFFFFF 0px, #FFFFFF 8px, #D7CCC8 8px, #D7CCC8 16px)',
-    'blanco con lineas beige': 'repeating-linear-gradient(45deg, #FFFFFF 0px, #FFFFFF 8px, #D7CCC8 8px, #D7CCC8 16px)',
-    'blanco con beige': 'repeating-linear-gradient(45deg, #FFFFFF 0px, #FFFFFF 8px, #D7CCC8 8px, #D7CCC8 16px)',
-};
-
 // ✅ FUNCIÓN MEJORADA: Detectar si es una combinación de colores
 function esCombiacionDeColores(colorName) {
     const normalized = colorName.toLowerCase();
@@ -300,65 +193,6 @@ function dividirColores(colorName) {
     }
 
     return colores;
-}
-
-// ✅ FUNCIÓN MEJORADA: Convertir nombre de color a código hex (más inteligente)
-function getColorHex(colorName) {
-    if (!colorName) return '#9E9E9E';
-    const normalized = colorName.toLowerCase().trim();
-
-    // Primero verificar si es un color especial
-    if (SPECIAL_COLORS[normalized]) {
-        return SPECIAL_COLORS[normalized];
-    }
-
-    // Buscar en el mapa normal
-    if (COLOR_MAP[normalized]) {
-        return COLOR_MAP[normalized];
-    }
-
-    // Si no está en el mapa, intentar inferir del nombre
-    // Colores básicos que no estén en el mapa
-    const basicColors = {
-        'blanco': '#FFFFFF',
-        'negro': '#000000',
-        'rojo': '#FF0000',
-        'azul': '#0000FF',
-        'verde': '#008000',
-        'amarillo': '#FFFF00',
-        'naranja': '#FFA500',
-        'morado': '#800080',
-        'rosa': '#FFC0CB',
-        'gris': '#808080'
-    };
-
-    // Buscar si el nombre contiene algún color básico
-    for (const [colorBase, hex] of Object.entries(basicColors)) {
-        if (normalized.includes(colorBase)) {
-            return hex;
-        }
-    }
-
-    // Si no se encuentra nada, retornar gris
-    return '#9E9E9E';
-}
-
-/** Devuelve el estilo CSS para una bolita de color:
- *  - Si la variante tiene imagen, usa recorte circular (igual que las tarjetas del catálogo).
- *  - Si no, usa el color sólido hex.
- */
-function getColorSwatchStyle(vc) {
-    const imgs = vc?.imagenes || [];
-    if (imgs.length) {
-        const sorted = [...imgs].sort((a, b) => (a.orden || 0) - (b.orden || 0));
-        const frenteImg = (sorted.find(i => i.angulo === 'frente') || sorted[0])?.url || '';
-        if (frenteImg) {
-            const dp = vc.dotPosition || { x: 50, y: 15 };
-            return `background-image:url('${frenteImg}');background-size:400%;background-position:${dp.x}% ${dp.y}%;`;
-        }
-    }
-    if (vc?.hex) return `background-color:${vc.hex};`;
-    return 'background-color:#ccc;';
 }
 
 // --- FUNCIONES DE RENDERIZADO ---
@@ -784,10 +618,6 @@ function renderProducts(products) {
         const coloresConStock = [...new Set(variacionesConStock.map(v => v.color).filter(Boolean))];
         const tallasUnicas = [...new Set(variacionesConStock.map(v => v.talla).filter(t => t && t.toLowerCase() !== 'unica' && t.toLowerCase() !== 'única'))];
 
-        // Map de nombre→hex desde variantes_color (colores con imagen real)
-        const variantesColorMap = Object.fromEntries(
-            (product.variantes_color || []).map(vc => [(vc.nombre || '').toLowerCase().trim(), vc.hex])
-        );
 
         // Helper: obtener la imagen "frente" de una variante de color
         function getColorFrenteImg(vc) {
@@ -805,12 +635,11 @@ function renderProducts(products) {
             const vc = (product.variantes_color || []).find(
                 v => (v.nombre || '').toLowerCase().trim() === colorNombre.toLowerCase().trim()
             );
-            const dp = vc?.dotPosition || { x: 50, y: 15 };
             return {
                 nombre: colorNombre,
-                hex: variantesColorMap[colorNombre.toLowerCase().trim()] || COLOR_MAP[colorNombre.toLowerCase().trim()] || '#ccc',
                 imgUrl: getColorFrenteImg(vc),
-                dotPos: dp
+                // Bolita: color elegido a mano > color del nombre > recorte de la foto
+                dotStyle: getColorSwatchStyle(vc || {}, colorNombre)
             };
         });
 
@@ -830,10 +659,7 @@ function renderProducts(products) {
 
         // Lista "Colores disponibles" como en mayor.html, pero sin unidades
         // (tienda al detal). Tocar un color cambia la foto de la tarjeta.
-        const coloresHtml = coloresParaCard.map(({ nombre, hex, imgUrl: cImg, dotPos }, i) => {
-            const dotStyle = cImg
-                ? `background-image:url('${cImg}');background-size:400%;background-position:${dotPos.x}% ${dotPos.y}%;`
-                : `background:${hex};`;
+        const coloresHtml = coloresParaCard.map(({ nombre, imgUrl: cImg, dotStyle }, i) => {
             const label = capitalizeFirst(nombre);
             return `<li><button class="tienda-card-color-row${i === activeColorIdx ? ' active' : ''}" data-color-img="${cImg}" type="button"><span class="tienda-card-color-dot" style="${dotStyle}"></span><span class="tienda-card-color-name">${label}</span></button></li>`;
         }).join('');
@@ -952,10 +778,6 @@ function coloresEquivalentes(a, b) {
 function formatTallaLabel(talla) {
     const n = (talla || '').toLowerCase().trim();
     return (n === '' || n === 'unica' || n === 'única') ? 'Única' : talla;
-}
-function formatColorLabel(color) {
-    const n = (color || '').toLowerCase().trim();
-    return (n === '' || n === 'unico' || n === 'único') ? 'Único' : color;
 }
 
 function renderSizeButtons(tallas, esTallaUnica, product) {
@@ -1141,9 +963,7 @@ function renderColorButtons(selectedTalla, product) {
             );
             // Tarjeta como en mayor.html: bolita (foto/hex de variantes_color,
             // o el hex conocido del nombre) + nombre + unidades de esa talla.
-            const swatchStyle = (varianteColor && (varianteColor.hex || varianteColor.imagenes?.length))
-                ? getColorSwatchStyle(varianteColor)
-                : `background-color:${getColorHex(color)};`;
+            const swatchStyle = getColorSwatchStyle(varianteColor || {}, color);
             const stockColor = variaciones
                 .filter(v => (v.color || '').toLowerCase().trim() === color.toLowerCase().trim() && isSameTalla(v.talla, selectedTalla))
                 .reduce((sum, v) => sum + (parseInt(v.stock, 10) || 0), 0);
@@ -1386,7 +1206,7 @@ function renderSwipeColorDots(variantesColor) {
         dot.className = 'mp-color-dot' + (index === 0 ? ' active' : '');
         dot.title = vc.nombre || `Color ${index + 1}`;
         dot.setAttribute('aria-label', vc.nombre || `Color ${index + 1}`);
-        if (vc.hex) dot.style.background = vc.hex;
+        dot.style.background = vc.hex || getColorHex(vc.nombre);
         dot.addEventListener('click', (e) => {
             e.stopPropagation();
             const firstIdx = swipeGallery.images.findIndex(img => img.colorIndex === index);
@@ -1660,7 +1480,7 @@ function renderGalleryColors(product) {
 
     if (colores.length === 0) {
         const todosColores = [...new Set((product.variaciones || []).map(v => v.color).filter(Boolean))];
-        colores = todosColores.map(c => ({ nombre: c, hex: COLOR_MAP[c.toLowerCase().trim()] || null, vc: null }));
+        colores = todosColores.map(c => ({ nombre: c, hex: null, vc: null }));
     }
 
     if (colores.length === 0) {
@@ -1674,9 +1494,7 @@ function renderGalleryColors(product) {
         btn.className = 'size-color-btn';
         btn.dataset.value = nombre;
 
-        const swatchStyle = (vc && (vc.imagenes?.length || vc.hex))
-            ? getColorSwatchStyle(vc)
-            : `background-color:${hex || getColorHex(nombre)};`;
+        const swatchStyle = getColorSwatchStyle(vc || {}, nombre);
         btn.innerHTML = `<span class="color-swatch-circle" style="${swatchStyle}"></span>
             <span class="mp-color-info"><span class="color-swatch-name">${capitalizeFirst(nombre)}</span><span class="mp-color-stock is-low">Agotado</span></span>`;
         btn.classList.add('has-swatch');
@@ -2006,7 +1824,7 @@ function renderColorFilters() {
                 const hex = getColorHex(colorIndividual);
                 const miniChip = document.createElement('div');
                 miniChip.className = 'color-filter-chip-mini';
-                miniChip.style.backgroundColor = hex;
+                miniChip.style.background = hex;
                 miniChip.style.width = '18px';
                 miniChip.style.height = '18px';
                 miniChip.style.borderRadius = '50%';
@@ -2034,7 +1852,7 @@ function renderColorFilters() {
             const hexColor = getColorHex(colorName);
             const chip = document.createElement('div');
             chip.className = 'color-filter-chip';
-            chip.style.backgroundColor = hexColor;
+            chip.style.background = hexColor;
             chip.dataset.colorName = colorName;
             chip.dataset.color = colorName;
             chip.title = colorName;
