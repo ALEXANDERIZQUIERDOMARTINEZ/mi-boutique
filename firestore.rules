@@ -606,6 +606,25 @@ service cloud.firestore {
     // REGLAS DE PRODUCTOS FÁBRICA - CATÁLOGO PROPIO, SIN COMPARTIR CON BOUTIQUE
     // ═══════════════════════════════════════════════════════════════════
 
+    // Fábrica — pedidos BAJO PEDIDO (fabricación por encargo, con anticipo).
+    // Mismo criterio que movimientosFabrica: permiso fabrica_gestionar,
+    // misma empresa y la empresa con el módulo Fábrica contratado. Sus
+    // pagos se registran a la vez como ingreso en movimientosFabrica.
+    match /pedidosBajoPedido/{pedidoId} {
+      allow read: if hasPermission('fabrica_gestionar') &&
+                    belongsToTenant(resource.data.tenantId);
+
+      allow create, update: if hasPermission('fabrica_gestionar') &&
+                              (resource == null || belongsToTenant(resource.data.tenantId)) &&
+                              (resource == null || tenantTieneModulo(resource.data.tenantId, 'fabrica_gestionar')) &&
+                              isCreatingWithCorrectTenant() &&
+                              tenantTieneModulo(request.resource.data.tenantId, 'fabrica_gestionar') &&
+                              (resource == null || isNotChangingTenant());
+
+      // No se borran: se cancelan (queda el historial de pagos)
+      allow delete: if isSuperAdmin();
+    }
+
     match /productosFabrica/{productoId} {
       // Lectura pública: mayor.html (catálogo mayorista de Fábrica, sin
       // sesión) lo necesita — mismo criterio que productos de Boutique.
