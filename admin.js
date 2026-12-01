@@ -4,6 +4,8 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-aut
 import { initializeFirestore, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, onSnapshot, serverTimestamp, query, where, orderBy, writeBatch, Timestamp, getDoc, deleteField, limit, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 // Import Storage
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
+// Bolitas de color en la ventana "Seleccionar" (mismo reconocedor que la tienda)
+import { getColorHex } from './color-utils.js?v=2';
 // Import Auditoría (registro de quién crea/edita/elimina). La versión debe
 // coincidir con el <script type="module" src="auditoria.js?v=..."> de
 // admin.html y con el import de usuarios.js: un specifier distinto hace que
@@ -3839,8 +3841,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             let optionsHtml = `
                 <div class="mb-3">
-                    <label for="select-talla" class="form-label">Talla:</label>
-                    <select class="form-select" id="select-talla" ${esTallaUnica ? 'disabled' : ''}>
+                    <label class="form-label">Talla:</label>
+                    <div class="vsel-chips" id="talla-chips" role="radiogroup" aria-label="Talla"></div>
+                    <select class="form-select d-none" id="select-talla" ${esTallaUnica ? 'disabled' : ''}>
                         ${esTallaUnica
                             ? `<option value="${tallaUnicaValue}" selected>${normalizeTalla(tallaUnicaValue)}</option>`
                             : `<option value="" selected>Selecciona una talla...</option>
@@ -3849,8 +3852,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label for="select-color" class="form-label">Color:</label>
-                    <select class="form-select" id="select-color">
+                    <label class="form-label">Color:</label>
+                    <div class="vsel-chips" id="color-chips" role="radiogroup" aria-label="Color"></div>
+                    <select class="form-select d-none" id="select-color">
                         <option value="" selected>Selecciona un color...</option>
                         ${colores.map(c => `<option value="${c}">${normalizeColor(c)}</option>`).join('')}
                     </select>
@@ -3860,6 +3864,52 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const selectTalla = document.getElementById('select-talla');
             const selectColor = document.getElementById('select-color');
+            const tallaChips = document.getElementById('talla-chips');
+            const colorChips = document.getElementById('color-chips');
+
+            // Botones visibles en vez de listas desplegables: con talla única
+            // los colores ya aparecen listos para tocar. Los <select> siguen
+            // existiendo (ocultos) porque el resto del flujo lee su valor.
+            const stockDe = (talla, color) => variacionesConStock
+                .filter(v => (v.talla || '') === talla && (v.color || '') === color)
+                .reduce((s, v) => s + (parseInt(v.stock, 10) || 0), 0);
+            function pintarTallaChips() {
+                const opciones = [...selectTalla.options].filter(o => o.value !== '' || esTallaUnica);
+                tallaChips.innerHTML = opciones.map(o => `
+                    <button type="button" class="vsel-chip${o.value === selectTalla.value ? ' active' : ''}" data-value="${o.value}"
+                        role="radio" aria-checked="${o.value === selectTalla.value}" ${esTallaUnica ? 'disabled' : ''}>${o.textContent}</button>`).join('');
+            }
+            function pintarColorChips() {
+                const talla = selectTalla.value;
+                const opciones = [...selectColor.options].filter(o => o.value !== '');
+                if (!esTallaUnica && !talla) {
+                    colorChips.innerHTML = '<span class="vsel-hint">Primero elige la talla</span>';
+                    return;
+                }
+                if (!opciones.length) {
+                    colorChips.innerHTML = '<span class="vsel-hint">Sin colores disponibles en esta talla</span>';
+                    return;
+                }
+                colorChips.innerHTML = opciones.map(o => {
+                    const disp = stockDe(talla, o.value);
+                    return `<button type="button" class="vsel-chip vsel-chip--color${o.value === selectColor.value ? ' active' : ''}" data-value="${o.value}"
+                        role="radio" aria-checked="${o.value === selectColor.value}">
+                        <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
+                        <span class="vsel-name">${o.textContent}</span>
+                        <small>${disp} disp.</small>
+                    </button>`;
+                }).join('');
+            }
+            tallaChips.addEventListener('click', (e) => {
+                const b = e.target.closest('.vsel-chip'); if (!b || b.disabled) return;
+                selectTalla.value = b.dataset.value;
+                selectTalla.dispatchEvent(new Event('change'));
+            });
+            colorChips.addEventListener('click', (e) => {
+                const b = e.target.closest('.vsel-chip'); if (!b) return;
+                selectColor.value = b.dataset.value;
+                selectColor.dispatchEvent(new Event('change'));
+            });
 
             // ✅ Si es talla única, pre-seleccionar y disparar checkStock
             if (esTallaUnica) {
@@ -3932,6 +3982,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (esTallaUnica) {
                 checkStock();
             }
+            // Después de los listeners de arriba: así los botones se pintan con
+            // los colores ya filtrados por la talla elegida.
+            selectTalla.addEventListener('change', () => { pintarTallaChips(); pintarColorChips(); });
+            selectColor.addEventListener('change', pintarColorChips);
+            pintarTallaChips();
+            pintarColorChips();
 
             selectVariationModalInstance.show();
         }
@@ -3984,10 +4040,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Reiniciar la selección de color para permitir agregar otro color rápidamente.
                 const selectColor = document.getElementById('select-color');
                 const stockDisplay = document.getElementById('variation-stock-display');
-                if (selectColor) selectColor.value = '';
+                if (selectColor) { selectColor.value = ''; selectColor.dispatchEvent(new Event('change')); }
                 if (stockDisplay) stockDisplay.style.display = 'none';
                 addVariationBtn.disabled = true;
-                if (selectColor) selectColor.focus();
             });
         }
 
