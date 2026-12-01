@@ -3840,7 +3840,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const tallaUnicaValue = esTallaUnica ? (tallas[0] || '') : '';
 
             let optionsHtml = `
-                <div class="mb-3">
+                <div class="mb-3${esTallaUnica ? ' d-none' : ''}">
                     <label class="form-label">Talla:</label>
                     <div class="vsel-chips" id="talla-chips" role="radiogroup" aria-label="Talla"></div>
                     <select class="form-select d-none" id="select-talla" ${esTallaUnica ? 'disabled' : ''}>
