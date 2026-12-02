@@ -663,7 +663,7 @@
                                     <div class="pf-field">
                                         <label class="pf-label" for="codigo-barras">Código de barras</label>
                                         <div class="pf-input-group">
-                                            <input type="text" class="pf-input" id="codigo-barras" placeholder="EAN-13" maxlength="13" inputmode="numeric">
+                                            <input type="text" class="pf-input" id="codigo-barras" placeholder="Código de barras" autocomplete="off" spellcheck="false">
                                             <button class="pf-input-btn" type="button" id="btn-generar-barcode" title="Generar código automático" aria-label="Generar código"><i class="bi bi-upc-scan"></i></button>
                                         </div>
                                     </div>
@@ -4661,7 +4661,7 @@
          cargan aquí de entrada: barcode-system.js las pide bajo demanda con
          window.loadExternalLib() justo antes de usarlas (dibujar un código
          de barras o abrir el escáner de cámara). -->
-    <script src="barcode-system.js?v=2" defer></script>
+    <script src="barcode-system.js?v=3" defer></script>
 
     <!-- TEMPORAL: botón "Inventario en 0" en Productos (conteo de inventario).
          Para quitarlo, borrar esta línea. -->
@@ -4670,7 +4670,7 @@
     <!-- 🏷️ IMPRESIÓN MASIVA DE ETIQUETAS (código de barras / QR). Depende de
          barcode-system.js (generación/validación de EAN-13) y usa
          window.loadExternalLib() para JsBarcode/QRCode bajo demanda. -->
-    <script src="etiquetas.js" defer></script>
+    <script src="etiquetas.js?v=2" defer></script>
     <!-- etiquetas-fabrica.js: en admin-fabrica.html este script nunca se
          incluía (bug preexistente — la sección Etiquetas Fábrica se quedaba
          cargando para siempre). Al portar el módulo a admin.html se conecta
