@@ -7,6 +7,7 @@ import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, 
 import { getFirstRealTierMin, getHybridTierInfo, isSurtidoGroup, resolveWholesaleGroupConRespaldo } from "../../../wholesale-tiers.js?v=2";
 import { registrarAuditoria } from "../../../auditoria.js?v=1.1.0";
 import { urlMiniatura } from "../../core/miniaturas.js?v=1";
+import { getColorHex } from "../../../color-utils.js?v=2";
 
 export function init(ctx) {
     const { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance } = ctx;
@@ -94,12 +95,17 @@ export function init(ctx) {
 
          function quitarItemDelCarrito(index) { window.ventaItems.splice(index, 1); recalcularPreciosMayoristas(); renderCarrito(); window.calcularTotalVentaGeneral(); }
          
+         // Línea del ticket: foto, nombre, color/talla y precio unitario;
+         // a la derecha el total de la línea y debajo − cantidad + y quitar.
          function renderCarrito() {
             if (!ventaCarritoTbody) return;
             ventaCarritoTbody.innerHTML = '';
 
+            const unidades = window.ventaItems.reduce((s, it) => s + (parseInt(it.cantidad, 10) || 0), 0);
             const countEl = document.getElementById('venta-items-count');
-            if (countEl) countEl.textContent = window.ventaItems.length + (window.ventaItems.length === 1 ? ' item' : ' items');
+            if (countEl) countEl.textContent = `${unidades} prenda${unidades === 1 ? '' : 's'}`;
+            const clearBtn = document.getElementById('pos-clear-btn');
+            if (clearBtn) { clearBtn.hidden = window.ventaItems.length === 0; desarmarVaciar(); }
 
             if (window.ventaItems.length === 0) {
                 ventaCarritoTbody.innerHTML = `
@@ -110,34 +116,41 @@ export function init(ctx) {
                 return;
             }
 
+            const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const cap = (t) => String(t || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
             window.ventaItems.forEach((item, index) => {
                 const card = document.createElement('div');
-                card.className = 'vf-cart-item';
-                const imgHtml = item.imagenUrl
-                    ? `<img src="${item.imagenUrl}" alt="${item.nombre}" class="vf-cart-item-img" onerror="this.style.display='none'">`
-                    : `<div class="vf-cart-item-img-placeholder"><i class="bi bi-image"></i></div>`;
+                card.className = 'pos-line';
+                const nombre = item.nombre || item.nombreCompleto;
+                const img = item.imagenUrl
+                    ? `<img src="${esc(item.imagenUrl)}" alt="" class="pos-line-img" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pos-line-img pos-line-img--empty',innerHTML:'<i class=&quot;bi bi-image&quot;></i>'}))">`
+                    : '<span class="pos-line-img pos-line-img--empty"><i class="bi bi-image"></i></span>';
+                const talla = item.talla && !/^(unica|única|u|std|estandar|estándar)$/i.test(String(item.talla).trim()) ? `Talla ${esc(item.talla)}` : '';
+                const color = item.color ? `<span class="pos-line-dot" style="background:${getColorHex(item.color)}"></span>${esc(cap(item.color))}` : '';
+                const variante = [color, talla].filter(Boolean).join(' · ');
                 card.innerHTML = `
-                    ${imgHtml}
-                    <div class="vf-cart-item-info">
-                        <div class="vf-cart-item-name">${item.nombre || item.nombreCompleto}</div>
-                        <div class="vf-cart-item-variant">${item.talla || ''} ${item.talla && item.color ? '/' : ''} ${item.color || ''}</div>
-                        <div class="vf-cart-item-unit">${formatoMoneda.format(item.precio)} c/u</div>
-                    </div>
-                    <div class="vf-cart-item-controls">
-                        <div class="vf-qty-control">
-                            <button type="button" class="vf-qty-btn btn-qty-minus" data-index="${index}">−</button>
-                            <input type="number" class="vf-qty-input item-qty-input" value="${item.cantidad}" min="1" data-index="${index}">
-                            <button type="button" class="vf-qty-btn btn-qty-plus" data-index="${index}">+</button>
+                    ${img}
+                    <div class="pos-line-main">
+                        <div class="pos-line-top">
+                            <span class="pos-line-name" title="${esc(nombre)}">${esc(nombre)}</span>
+                            <strong class="pos-line-total">${formatoMoneda.format(item.total)}</strong>
                         </div>
-                        <div class="vf-cart-item-total">${formatoMoneda.format(item.total)}</div>
-                        <button type="button" class="vf-cart-item-remove btn-quitar-item" data-index="${index}" title="Quitar">
-                            <i class="bi bi-trash3"></i>
-                        </button>
+                        <div class="pos-line-meta">${variante ? `<span class="pos-line-variant">${variante}</span>` : ''}<span class="pos-line-unit">${formatoMoneda.format(item.precio)} c/u</span></div>
+                        <div class="pos-line-actions">
+                            <div class="pos-qty">
+                                <button type="button" class="btn-qty-minus" data-index="${index}" aria-label="Quitar una" ${item.cantidad <= 1 ? 'disabled' : ''}><i class="bi bi-dash"></i></button>
+                                <input type="number" class="item-qty-input" value="${item.cantidad}" min="1" data-index="${index}" aria-label="Cantidad">
+                                <button type="button" class="btn-qty-plus" data-index="${index}" aria-label="Agregar una"><i class="bi bi-plus"></i></button>
+                            </div>
+                            <button type="button" class="pos-line-remove btn-quitar-item" data-index="${index}" title="Quitar del ticket" aria-label="Quitar del ticket">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
                     </div>`;
                 ventaCarritoTbody.appendChild(card);
             });
          }
-         
+
          if(ventaCarritoTbody) ventaCarritoTbody.addEventListener('change', (e) => { if (e.target.classList.contains('item-qty-input')) { const index = parseInt(e.target.dataset.index, 10); const newQty = parseInt(e.target.value, 10); if (newQty > 0 && window.ventaItems[index]) { window.ventaItems[index].cantidad = newQty; window.ventaItems[index].total = newQty * window.ventaItems[index].precio; recalcularPreciosMayoristas(); renderCarrito(); window.calcularTotalVentaGeneral(); } } });
          if(ventaCarritoTbody) ventaCarritoTbody.addEventListener('click', (e) => {
              e.preventDefault();
@@ -172,8 +185,188 @@ export function init(ctx) {
              if (ventaDescuentoTipo.value === 'porcentaje') { descuento = subtotalItems * (descuento / 100); } 
              const totalFinal = subtotalItems - descuento + costoRuta; 
              if(ventaTotalSpan) ventaTotalSpan.textContent = formatoMoneda.format(totalFinal); 
+             pintarDesglose(subtotalItems, descuento, costoRuta);
              return totalFinal; 
          }
+
+         // Desglose sobre el total: Subtotal siempre que haya prendas, y
+         // Descuento / Domicilio solo si aplican.
+         function pintarDesglose(subtotal, descuento, ruta) {
+             const el = document.getElementById('pos-breakdown');
+             if (!el) return;
+             if (!window.ventaItems.length) { el.hidden = true; el.innerHTML = ''; return; }
+             const und = window.ventaItems.reduce((s, it) => s + (parseInt(it.cantidad, 10) || 0), 0);
+             const pct = ventaDescuentoTipo.value === 'porcentaje' ? ` (${parseFloat(eliminarFormatoNumero(ventaDescuentoInput.value)) || 0}%)` : '';
+             const filas = [`<div><span>Subtotal · ${und} prenda${und === 1 ? '' : 's'}</span><span>${formatoMoneda.format(subtotal)}</span></div>`];
+             if (descuento > 0) filas.push(`<div class="is-discount"><span>Descuento${pct}</span><span>−${formatoMoneda.format(descuento)}</span></div>`);
+             if (ruta > 0) filas.push(`<div><span>Domicilio</span><span>+${formatoMoneda.format(ruta)}</span></div>`);
+             el.innerHTML = filas.join('');
+             el.hidden = false;
+         }
+
+         // ── Vaciar ticket: primer toque arma ("¿Vaciar?"), el segundo vacía.
+         const clearBtnEl = document.getElementById('pos-clear-btn');
+         var vaciarTimer = null; // var: renderCarrito puede llamar desarmarVaciar antes de esta línea
+         function desarmarVaciar() {
+             clearTimeout(vaciarTimer);
+             const b = document.getElementById('pos-clear-btn');
+             if (b && b.classList.contains('is-armed')) {
+                 b.classList.remove('is-armed');
+                 b.querySelector('span').textContent = 'Vaciar';
+             }
+         }
+         function limpiarCobro() {
+             if (ventaDescuentoInput) ventaDescuentoInput.value = '0';
+             if (ventaDescuentoTipo) ventaDescuentoTipo.value = 'fijo';
+             const rec = document.getElementById('efectivo-recibido');
+             if (rec) { rec.value = ''; rec.dispatchEvent(new Event('input')); }
+             const vuelto = document.getElementById('vuelto-efectivo-info');
+             if (vuelto) vuelto.style.display = 'none';
+         }
+         clearBtnEl?.addEventListener('click', () => {
+             if (!clearBtnEl.classList.contains('is-armed')) {
+                 clearBtnEl.classList.add('is-armed');
+                 clearBtnEl.querySelector('span').textContent = '¿Vaciar?';
+                 vaciarTimer = setTimeout(desarmarVaciar, 3000);
+                 return;
+             }
+             desarmarVaciar();
+             window.ventaItems = [];
+             limpiarCobro();
+             recalcularPreciosMayoristas();
+             renderCarrito();
+             window.calcularTotalVentaGeneral();
+             showToast('Ticket vaciado', 'info');
+         });
+
+         // ── Ventas en espera: guardan el ticket en este computador para
+         //    atender a otra clienta y retomarlo luego. Al retomar con un
+         //    ticket abierto, ese se pone en espera (se intercambian).
+         const HOLD_KEY = 'posVentasEnEspera';
+         const holdBtn = document.getElementById('pos-hold-btn');
+         const holdPanel = document.getElementById('pos-hold-panel');
+         const holdCount = document.getElementById('pos-hold-count');
+         const leerEspera = () => { try { return JSON.parse(localStorage.getItem(HOLD_KEY)) || []; } catch (_) { return []; } };
+         const guardarEspera = (lista) => { try { localStorage.setItem(HOLD_KEY, JSON.stringify(lista)); } catch (_) { showToast('No se pudo guardar la venta en espera', 'error'); } };
+         const val = (id) => document.getElementById(id)?.value ?? '';
+         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+         function capturarTicket() {
+             return {
+                 id: Date.now().toString(36),
+                 ts: Date.now(),
+                 items: JSON.parse(JSON.stringify(window.ventaItems)),
+                 cliente: { nombre: val('venta-cliente'), id: val('venta-cliente-id'), cedula: val('venta-cliente-cedula'), celular: val('venta-cliente-celular'), direccion: val('venta-cliente-direccion') },
+                 tipoVenta: tipoVentaSelect.value,
+                 tipoEntrega: tipoEntregaSelect.value,
+                 costoRuta: costoRutaInput?.value || '0',
+                 descuento: ventaDescuentoInput.value,
+                 descuentoTipo: ventaDescuentoTipo.value,
+                 obs: ventaObservaciones?.value || ''
+             };
+         }
+         function limpiarTicket() {
+             window.ventaItems = [];
+             setVal('venta-cliente', 'General');
+             ['venta-cliente-id', 'venta-cliente-cedula', 'venta-cliente-celular', 'venta-cliente-direccion'].forEach(id => setVal(id, ''));
+             if (ventaObservaciones) ventaObservaciones.value = '';
+             if (costoRutaInput) costoRutaInput.value = '0';
+             tipoVentaSelect.value = 'detal'; tipoVentaSelect.dispatchEvent(new Event('change'));
+             tipoEntregaSelect.value = 'tienda'; tipoEntregaSelect.dispatchEvent(new Event('change'));
+             limpiarCobro();
+             recalcularPreciosMayoristas();
+             renderCarrito();
+             window.calcularTotalVentaGeneral();
+         }
+         function cargarTicket(t) {
+             window.ventaItems = t.items || [];
+             const c = t.cliente || {};
+             setVal('venta-cliente', c.nombre || 'General');
+             setVal('venta-cliente-id', c.id); setVal('venta-cliente-cedula', c.cedula);
+             setVal('venta-cliente-celular', c.celular); setVal('venta-cliente-direccion', c.direccion);
+             if (ventaObservaciones) ventaObservaciones.value = t.obs || '';
+             tipoVentaSelect.value = t.tipoVenta || 'detal'; tipoVentaSelect.dispatchEvent(new Event('change'));
+             if (costoRutaInput) costoRutaInput.value = t.costoRuta || '0';
+             tipoEntregaSelect.value = t.tipoEntrega || 'tienda'; tipoEntregaSelect.dispatchEvent(new Event('change'));
+             limpiarCobro();
+             ventaDescuentoInput.value = t.descuento || '0';
+             ventaDescuentoTipo.value = t.descuentoTipo || 'fijo';
+             recalcularPreciosMayoristas();
+             renderCarrito();
+             window.calcularTotalVentaGeneral();
+         }
+         function haceCuanto(ts) {
+             const min = Math.round((Date.now() - ts) / 60000);
+             if (min < 1) return 'ahora';
+             if (min < 60) return `hace ${min} min`;
+             const h = Math.floor(min / 60);
+             return h < 24 ? `hace ${h} h` : new Date(ts).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+         }
+         function pintarEspera() {
+             const lista = leerEspera();
+             if (holdCount) { holdCount.textContent = lista.length; holdCount.hidden = lista.length === 0; }
+             if (!holdPanel || holdPanel.hidden) return;
+             const puedeGuardar = window.ventaItems.length > 0 && !window.editingVentaId;
+             const filas = lista.map(t => {
+                 const und = (t.items || []).reduce((s, it) => s + (parseInt(it.cantidad, 10) || 0), 0);
+                 const total = (t.items || []).reduce((s, it) => s + (it.total || 0), 0);
+                 const cliente = (t.cliente?.nombre || 'General').replace(/[&<>"']/g, '');
+                 return `<div class="pos-hold-row">
+                     <div class="pos-hold-info">
+                         <strong>${cliente}</strong>
+                         <small>${und} prenda${und === 1 ? '' : 's'} · ${formatoMoneda.format(total)} · ${haceCuanto(t.ts)}</small>
+                     </div>
+                     <button type="button" class="pos-hold-resume" data-hold-id="${t.id}">Retomar</button>
+                     <button type="button" class="pos-hold-del" data-hold-del="${t.id}" aria-label="Descartar"><i class="bi bi-x-lg"></i></button>
+                 </div>`;
+             }).join('');
+             holdPanel.innerHTML = `
+                 <button type="button" class="pos-hold-save" ${puedeGuardar ? '' : 'disabled'}>
+                     <i class="bi bi-pause-circle"></i> Poner esta venta en espera
+                 </button>
+                 ${filas || '<div class="pos-hold-empty">No hay ventas en espera</div>'}`;
+         }
+         function cerrarPanelEspera() { if (holdPanel) holdPanel.hidden = true; holdBtn?.setAttribute('aria-expanded', 'false'); holdBtn?.classList.remove('active'); }
+         holdBtn?.addEventListener('click', () => {
+             const abrir = holdPanel.hidden;
+             holdPanel.hidden = !abrir;
+             holdBtn.setAttribute('aria-expanded', String(abrir));
+             holdBtn.classList.toggle('active', abrir);
+             pintarEspera();
+         });
+         holdPanel?.addEventListener('click', (e) => {
+             if (e.target.closest('.pos-hold-save')) {
+                 if (!window.ventaItems.length || window.editingVentaId) return;
+                 const lista = leerEspera();
+                 lista.unshift(capturarTicket());
+                 guardarEspera(lista);
+                 limpiarTicket();
+                 cerrarPanelEspera();
+                 pintarEspera();
+                 showToast('Venta puesta en espera', 'success');
+                 return;
+             }
+             const del = e.target.closest('[data-hold-del]');
+             if (del) {
+                 guardarEspera(leerEspera().filter(t => t.id !== del.dataset.holdDel));
+                 pintarEspera();
+                 return;
+             }
+             const res = e.target.closest('[data-hold-id]');
+             if (res) {
+                 if (window.editingVentaId) { showToast('Termina o cancela la edición antes de retomar otra venta', 'warning'); return; }
+                 let lista = leerEspera();
+                 const t = lista.find(x => x.id === res.dataset.holdId);
+                 if (!t) return;
+                 lista = lista.filter(x => x.id !== t.id);
+                 if (window.ventaItems.length) lista.unshift(capturarTicket());
+                 guardarEspera(lista);
+                 cargarTicket(t);
+                 cerrarPanelEspera();
+                 pintarEspera();
+                 showToast(`Venta de ${t.cliente?.nombre || 'General'} retomada`, 'success');
+             }
+         });
+         pintarEspera();
 
          if(costoRutaInput) costoRutaInput.addEventListener('input', window.calcularTotalVentaGeneral); if(ventaDescuentoInput) ventaDescuentoInput.addEventListener('input', window.calcularTotalVentaGeneral); if(tipoEntregaSelect) tipoEntregaSelect.addEventListener('change', window.calcularTotalVentaGeneral); if(ventaDescuentoTipo) ventaDescuentoTipo.addEventListener('change', window.calcularTotalVentaGeneral);
 

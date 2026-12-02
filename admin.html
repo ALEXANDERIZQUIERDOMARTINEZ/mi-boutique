@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="admin-styles.css?v=2.6.4">
     <!-- Mismo tema que admin-fabrica.html (colores, Poppins, tarjetas, menú
          "Más" en el celular y modo oscuro). Todo va bajo body.fab-page. -->
-    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.49">
+    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.50">
 
     <!-- Logo/Icon -->
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -1092,9 +1092,19 @@
                                 <!-- Productos del ticket -->
                                 <div class="pos-items">
                                     <div class="pos-items-head">
-                                        <span>Ticket</span>
-                                        <span class="sv-cart-count" id="venta-items-count">0 items</span>
+                                        <span class="pos-items-title">Ticket <span class="sv-cart-count" id="venta-items-count">0 prendas</span></span>
+                                        <div class="pos-items-actions">
+                                            <button type="button" class="pos-head-btn" id="pos-hold-btn" title="Ventas en espera" aria-expanded="false">
+                                                <i class="bi bi-pause-circle"></i><span>En espera</span>
+                                                <span class="pos-hold-badge" id="pos-hold-count" hidden>0</span>
+                                            </button>
+                                            <button type="button" class="pos-head-btn pos-head-btn--danger" id="pos-clear-btn" title="Vaciar ticket" hidden>
+                                                <i class="bi bi-trash3"></i><span>Vaciar</span>
+                                            </button>
+                                        </div>
                                     </div>
+                                    <!-- Ventas en espera: atender a otra clienta y retomar después -->
+                                    <div class="pos-hold-panel" id="pos-hold-panel" hidden></div>
                                     <div id="venta-carrito" class="sv-cart-body">
                                         <div class="pos-ticket-empty">
                                             <i class="bi bi-receipt"></i>
@@ -1149,6 +1159,8 @@
                                     </div>
                                 </div>
 
+                                <!-- Subtotal / descuento / domicilio (solo lo que aplique) -->
+                                <div class="pos-breakdown" id="pos-breakdown" hidden></div>
                                 <div class="pos-total">
                                     <span>Total</span>
                                     <strong id="venta-total">$0</strong>
@@ -4461,7 +4473,7 @@
     </script>
 
     <script src="connection-status.js?v=1.0.0" defer></script>
-    <script type="module" src="admin.js?v=4.2.13"></script>
+    <script type="module" src="admin.js?v=4.2.14"></script>
     <script type="module" src="admin-auth-init.js?v=1.3.4"></script>
     <script type="module" src="auditoria.js?v=1.1.0"></script>
 

@@ -5204,3 +5204,242 @@ body.dark-mode .db-fabrica .fdb-bp-meta .fdb-bp-paid { color: #6fd3a0; }
   }
   body.fab-page:has(#ventas.active #sales-form-view:not([style*="none"])) .admin-main { padding-bottom: 0.9rem; }
 }
+
+/* ── Ticket de la caja: líneas tipo factura, desglose y ventas en espera ── */
+.fab-page #ventas .pos-items-head {
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.fab-page #ventas .pos-items-title { display: inline-flex; align-items: center; gap: 0.45rem; }
+.fab-page #ventas .pos-items-title .sv-cart-count { letter-spacing: 0; text-transform: none; }
+.fab-page #ventas .pos-items-actions { display: inline-flex; gap: 0.3rem; }
+.fab-page #ventas .pos-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 28px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: border-color .12s, background .12s, color .12s;
+}
+.fab-page #ventas .pos-head-btn:hover,
+.fab-page #ventas .pos-head-btn.active { border-color: var(--brand-400, #e39fc8); color: var(--brand-700); background: var(--brand-50); }
+.fab-page #ventas .pos-head-btn--danger:hover,
+.fab-page #ventas .pos-head-btn--danger.is-armed { border-color: #e57373; background: #fdecea; color: #c62828; }
+.fab-page #ventas .pos-head-btn[hidden] { display: none; }
+.fab-page #ventas .pos-hold-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand-500);
+  color: #fff;
+  font-size: 0.66rem;
+  line-height: 18px;
+  text-align: center;
+}
+.fab-page #ventas .pos-hold-badge[hidden] { display: none; }
+
+/* Panel de ventas en espera */
+.fab-page #ventas .pos-hold-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.5rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border-brand, #eab5d4);
+  border-radius: 12px;
+  background: var(--brand-50);
+}
+.fab-page #ventas .pos-hold-panel[hidden] { display: none; }
+.fab-page #ventas .pos-hold-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: var(--brand-500);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.fab-page #ventas .pos-hold-save:disabled { opacity: 0.45; cursor: not-allowed; }
+.fab-page #ventas .pos-hold-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+.fab-page #ventas .pos-hold-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.fab-page #ventas .pos-hold-info strong { font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fab-page #ventas .pos-hold-info small { font-size: 0.72rem; color: var(--text-secondary); }
+.fab-page #ventas .pos-hold-resume {
+  flex: none;
+  height: 30px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--brand-500);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand-700);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.fab-page #ventas .pos-hold-resume:hover { background: var(--brand-500); color: #fff; }
+.fab-page #ventas .pos-hold-del {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+}
+.fab-page #ventas .pos-hold-del:hover { background: #fdecea; color: #c62828; }
+.fab-page #ventas .pos-hold-empty { padding: 0.4rem; text-align: center; font-size: 0.78rem; color: var(--text-secondary); }
+
+/* Línea del ticket */
+.fab-page #ventas .pos-line {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.6rem 0;
+}
+.fab-page #ventas .pos-line + .pos-line { border-top: 1px solid var(--border-subtle); }
+.fab-page #ventas .pos-line-img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--brand-50);
+}
+.fab-page #ventas .pos-line-img--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-300);
+}
+.fab-page #ventas .pos-line-main { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1 1 auto; }
+.fab-page #ventas .pos-line-top { display: flex; align-items: baseline; gap: 0.5rem; }
+.fab-page #ventas .pos-line-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fab-page #ventas .pos-line-total {
+  flex: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.fab-page #ventas .pos-line-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.55rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.fab-page #ventas .pos-line-variant { display: inline-flex; align-items: center; gap: 0.3rem; }
+.fab-page #ventas .pos-line-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,.15);
+  flex: none;
+}
+.fab-page #ventas .pos-line-unit { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.fab-page #ventas .pos-line-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+}
+.fab-page #ventas .pos-qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+.fab-page #ventas .pos-qty button {
+  width: 30px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fab-page #ventas .pos-qty button:hover:not(:disabled) { background: var(--brand-50); color: var(--brand-700); }
+.fab-page #ventas .pos-qty button:disabled { color: var(--text-tertiary); opacity: 0.5; }
+.fab-page #ventas .pos-qty input {
+  width: 34px;
+  height: 28px;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.fab-page #ventas .pos-qty input::-webkit-outer-spin-button,
+.fab-page #ventas .pos-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.fab-page #ventas .pos-qty input:focus { outline: none; background: var(--brand-50); }
+.fab-page #ventas .pos-line-remove {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 0.8rem;
+}
+.fab-page #ventas .pos-line-remove:hover { background: #fdecea; color: #c62828; }
+
+/* Desglose sobre el total */
+.fab-page #ventas .pos-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.fab-page #ventas .pos-breakdown[hidden] { display: none; }
+.fab-page #ventas .pos-breakdown > div { display: flex; justify-content: space-between; gap: 0.5rem; }
+.fab-page #ventas .pos-breakdown > div > span:last-child { font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.fab-page #ventas .pos-breakdown .is-discount > span:last-child { color: #1e8e5a; font-weight: 600; }
+/* Con desglose, el total no necesita su propia línea arriba */
+.fab-page #ventas .pos-breakdown:not([hidden]) + .pos-total { border-top: none; padding-top: 0.1rem; }
+
+/* Modo oscuro */
+body.fab-page.dark-mode #ventas .pos-hold-panel { background: rgba(217,136,185,.08); }
+body.fab-page.dark-mode #ventas .pos-head-btn--danger:hover,
+body.fab-page.dark-mode #ventas .pos-head-btn--danger.is-armed,
+body.fab-page.dark-mode #ventas .pos-line-remove:hover,
+body.fab-page.dark-mode #ventas .pos-hold-del:hover { background: rgba(198,40,40,.18); }
