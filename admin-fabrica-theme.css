@@ -2528,14 +2528,78 @@ body.fab-page:not(.modal-open) {
   border-radius: 12px;
   font-size: 1rem;
 }
-/* Computador (caja POS): más compacto. En PCs con escala de Windows al
-   125–150 % la pantalla útil queda en ~1240×650, y con fotos 4:5 solo se
-   veía fila y media de productos y el total/"Cobrar" quedaban cortados.
-   Fotos cuadradas y más columnas, buscador y ticket más bajos, y el ticket
-   limitado a la altura visible para que "Cobrar" siempre se vea. */
+/* ── Cobro en el pie del ticket (todas las pantallas) ──
+   Descuento y Recibido lado a lado, nota de una línea, opciones en una
+   fila y debajo el total + "Cobrar". */
+.fab-page #ventas .pos-checkout .pos-pay {
+  gap: 0.45rem;
+  border-top: none;
+  padding-top: 0;
+}
+.fab-page #ventas .pos-pay-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.fab-page #ventas .pos-pay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.fab-page #ventas .pos-pay .sv-discount-row { display: flex; gap: 0.3rem; max-width: none; }
+.fab-page #ventas .pos-pay .sv-discount-row .form-control { flex: 1 1 auto; min-width: 0; text-align: right; }
+.fab-page #ventas .pos-pay .sv-discount-row .form-select { flex: 0 0 56px; padding-right: 1.4rem; }
+.fab-page #ventas .pos-pay .sv-discount-row .form-control,
+.fab-page #ventas .pos-pay .sv-discount-row .form-select,
+.fab-page #ventas #efectivo-fields .form-control {
+  height: 38px;
+  border-radius: 10px !important;
+  font-size: 15px;
+}
+.fab-page #ventas #efectivo-fields .form-control { text-align: right; font-weight: 700; }
+.fab-page #ventas .pos-pay .sv-change-info { margin: 0; text-align: right; }
+.fab-page #ventas .pos-pay .sv-observaciones {
+  height: 34px;
+  min-height: 34px;
+  padding: 0.4rem 0.7rem;
+  resize: none;
+  overflow: hidden;
+  border-radius: 10px !important;
+  font-size: 14px;
+}
+.fab-page #ventas .pos-pay-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+.fab-page #ventas .pos-pay-options .sv-toggle-label { font-size: 0.78rem; }
+.fab-page #ventas .pos-pay-options .sv-quote-btn {
+  width: auto;
+  margin-left: auto;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border-brand);
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+.fab-page #ventas .pos-checkout .pos-total {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ── Computador: caja POS a pantalla completa, sin desplazarse ──
+   Sin la barra superior en Ventas, el ticket ocupa el alto visible: arriba
+   cliente y tipo de venta, en medio los productos (lo único que se
+   desplaza si son muchos) y abajo el cobro fijo con "Cobrar". */
 @media (min-width: 992px) {
+  body.fab-page:has(#ventas.active) .admin-topbar { display: none !important; }
+  body.fab-page:has(#ventas.active) .admin-main { padding: 0.9rem 1.25rem 0.75rem; }
+  .fab-page .admin-main #ventas .sv-header { margin-bottom: 0.7rem; }
+  .fab-page .admin-main #ventas .sv-title { font-size: 1.25rem; }
+
   .fab-page #ventas .pos-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 350px);
     gap: 1rem;
   }
   .fab-page #ventas .pos-catalog-tools { gap: 0.45rem; margin-bottom: 0.6rem; }
@@ -2554,8 +2618,10 @@ body.fab-page:not(.modal-open) {
 
   .fab-page #ventas .pos-ticket {
     top: 0.75rem;
-    max-height: calc(100vh - 9.5rem);
-    min-height: 420px;
+    height: calc(100vh - 5.2rem);
+    height: calc(100dvh - 5.2rem);
+    min-height: 470px;
+    max-height: none;
   }
   .fab-page #ventas .pos-ticket-scroll { gap: 0.5rem; padding: 0.75rem 0.75rem 0.5rem; }
   .fab-page #ventas .pos-client .sv-client-input { height: 44px; }
@@ -2563,11 +2629,31 @@ body.fab-page:not(.modal-open) {
   .fab-page #ventas .pos-type-field .form-select,
   .fab-page #ventas .pos-type-field .form-control { height: 36px; font-size: 14px; }
   .fab-page #ventas .pos-ticket-empty { padding: 0.8rem 0.5rem; }
-  .fab-page #ventas .pos-checkout { gap: 0.45rem; padding: 0.6rem 0.75rem 0.75rem; }
-  .fab-page #ventas .pos-total strong { font-size: 1.45rem; }
-  .fab-page #ventas .pos-charge-btn { padding: 0.7rem; }
+  .fab-page #ventas .pos-checkout {
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem 0.75rem;
+    background: var(--surface-base);
+  }
+  .fab-page #ventas .pos-total strong { font-size: 1.5rem; }
+  .fab-page #ventas .pos-charge-btn { padding: 0.75rem; }
+
+  /* Menú lateral: el botón para cerrarlo/abrirlo siempre visible (antes
+     solo aparecía al pasar el mouse por el logo). Cerrado queda en 64px
+     con solo iconos y el contenido gana ese espacio. */
+  .fab-page .rail-collapse-btn {
+    opacity: 1;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+  }
+  .fab-page .admin-rail.collapsed .rail-brand {
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 0 0.9rem;
+  }
 }
-/* Pantallas anchas (sin escala): una columna más de productos */
+/* Pantallas anchas (sin escala): tarjetas de producto un poco más grandes */
 @media (min-width: 1500px) {
   .fab-page #ventas .pos-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
