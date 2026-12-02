@@ -55,6 +55,7 @@ export function init(ctx) {
             });
          }
          window.recalcularPreciosMayoristas = recalcularPreciosMayoristas;
+         window.renderCarrito = () => renderCarrito();
 
          window.addEventListener('addItemToCart', (e) => {
             const { productId, nombre, precio, talla, color, nombreCompleto } = e.detail; 

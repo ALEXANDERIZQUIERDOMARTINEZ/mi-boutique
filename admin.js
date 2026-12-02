@@ -3766,7 +3766,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 cartItem.total = cartItem.cantidad * cartItem.precio;
                             }
                             if (typeof window.recalcularPreciosMayoristas === 'function') window.recalcularPreciosMayoristas();
-                            renderCarrito();
+                            window.renderCarrito?.();
                             window.calcularTotalVentaGeneral();
                         }
                     }
@@ -3774,6 +3774,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     renderVariationAddedList();
                 });
             });
+        }
+
+        // Pie del modal de variaciones: cuántas unidades de esta prenda van
+        // en el ticket y por cuánto.
+        function pintarResumenVariacion() {
+            const el = document.getElementById('variation-summary');
+            if (!el) return;
+            const productId = document.getElementById('variation-product-id').value;
+            const items = (window.ventaItems || []).filter(it => it.productoId === productId);
+            const und = items.reduce((s, it) => s + (it.cantidad || 0), 0);
+            const total = items.reduce((s, it) => s + (it.total || 0), 0);
+            el.innerHTML = und
+                ? `<i class="bi bi-bag-check"></i> En el ticket: <strong>${und} und.</strong> · <strong>${formatoMoneda.format(total)}</strong>`
+                : '<span class="vsel-summary-empty">Toca un color para agregarlo al ticket</span>';
         }
 
         function openVariationModal(productId) {
@@ -3814,9 +3828,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const stockDisplay = document.getElementById('variation-stock-display');
             const addBtn = document.getElementById('add-variation-to-cart-btn');
 
-            titleEl.textContent = `Seleccionar: ${product.nombre}`;
+            titleEl.textContent = product.nombre;
+            const subEl = document.getElementById('variation-subtitle');
+            if (subEl) {
+                const tipoLabel = { detal: 'Detal', mayorista: 'Mayorista', apartado: 'Apartado', catalogo: 'Catálogo' }[tipoVenta] || '';
+                subEl.innerHTML = `<strong>${formatoMoneda.format(precioAplicar)}</strong>${tipoLabel ? ` · ${tipoLabel}` : ''}`;
+            }
+            const tieneVars = Array.isArray(product.variaciones) && product.variaciones.length > 0;
+            document.getElementById('selectVariationModal')?.classList.toggle('vsel-has-vars', tieneVars);
             stockDisplay.style.display = 'none';
             addBtn.disabled = true;
+            pintarResumenVariacion();
 
             // Producto sin talla/color: no hay variaciones que elegir, se agrega directo.
             if (!Array.isArray(product.variaciones) || product.variaciones.length === 0) {
@@ -3890,15 +3912,49 @@ document.addEventListener('DOMContentLoaded', () => {
                     colorChips.innerHTML = '<span class="vsel-hint">Sin colores disponibles en esta talla</span>';
                     return;
                 }
+                // Tarjeta por color: un toque agrega 1 al ticket. Muestra lo que
+                // queda (stock menos lo que ya va en el ticket) y cuántas van.
                 colorChips.innerHTML = opciones.map(o => {
-                    const disp = stockDe(talla, o.value);
-                    return `<button type="button" class="vsel-chip vsel-chip--color${o.value === selectColor.value ? ' active' : ''}" data-value="${o.value}"
-                        role="radio" aria-checked="${o.value === selectColor.value}">
-                        <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
-                        <span class="vsel-name">${o.textContent}</span>
-                        <small>${disp} disp.</small>
-                    </button>`;
+                    const enTicket = enTicketDe(talla, o.value);
+                    const quedan = Math.max(0, stockDe(talla, o.value) - enTicket);
+                    return `<div class="vsel-card${enTicket ? ' has-qty' : ''}${quedan ? '' : ' is-out'}">
+                        <button type="button" class="vsel-card-add" data-value="${o.value}" ${quedan ? '' : 'disabled'}
+                            aria-label="Agregar ${o.textContent}">
+                            <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
+                            <span class="vsel-card-text">
+                                <span class="vsel-name">${o.textContent}</span>
+                                <small>${quedan ? `${quedan} disponible${quedan === 1 ? '' : 's'}` : 'Sin más unidades'}</small>
+                            </span>
+                            ${enTicket ? `<span class="vsel-qty">${enTicket}</span>` : '<i class="bi bi-plus-lg vsel-plus"></i>'}
+                        </button>
+                        ${enTicket ? `<button type="button" class="vsel-card-minus" data-value="${o.value}" aria-label="Quitar uno de ${o.textContent}"><i class="bi bi-dash-lg"></i></button>` : ''}
+                    </div>`;
                 }).join('');
+            }
+            // Unidades de esta prenda/talla/color que ya van en el ticket.
+            function enTicketDe(talla, color) {
+                return (window.ventaItems || [])
+                    .filter(it => it.productoId === productId && (it.talla || '') === talla && (it.color || '') === color)
+                    .reduce((s, it) => s + (it.cantidad || 0), 0);
+            }
+            function quitarUnoDelTicket(talla, color) {
+                const idx = (window.ventaItems || []).findIndex(it => it.productoId === productId && (it.talla || '') === talla && (it.color || '') === color);
+                if (idx === -1) return;
+                const it = window.ventaItems[idx];
+                it.cantidad -= 1;
+                if (it.cantidad <= 0) window.ventaItems.splice(idx, 1);
+                else it.total = it.cantidad * it.precio;
+                const added = variationAddedItems.find(a => a.talla === talla && a.color === color);
+                if (added) {
+                    added.cantidad -= 1;
+                    if (added.cantidad <= 0) variationAddedItems.splice(variationAddedItems.indexOf(added), 1);
+                }
+                if (typeof window.recalcularPreciosMayoristas === 'function') window.recalcularPreciosMayoristas();
+                window.renderCarrito?.();
+                window.calcularTotalVentaGeneral();
+                renderVariationAddedList();
+                pintarColorChips();
+                pintarResumenVariacion();
             }
             tallaChips.addEventListener('click', (e) => {
                 const b = e.target.closest('.vsel-chip'); if (!b || b.disabled) return;
@@ -3906,18 +3962,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 selectTalla.dispatchEvent(new Event('change'));
             });
             colorChips.addEventListener('click', (e) => {
-                const b = e.target.closest('.vsel-chip'); if (!b) return;
+                const menos = e.target.closest('.vsel-card-minus');
+                if (menos) { quitarUnoDelTicket(selectTalla.value, menos.dataset.value); return; }
+                const b = e.target.closest('.vsel-card-add'); if (!b || b.disabled) return;
                 selectColor.value = b.dataset.value;
                 selectColor.dispatchEvent(new Event('change'));
+                // Un toque = agregar 1 (usa el mismo flujo del botón "Añadir").
+                if (!addBtn.disabled) addBtn.click();
             });
 
             // ✅ Si es talla única, pre-seleccionar y disparar checkStock
             if (esTallaUnica) {
                 selectTalla.value = tallaUnicaValue;
-                // Si solo hay un color también, seleccionarlo automáticamente
-                if (colores.length === 1) {
-                    selectColor.value = colores[0];
-                }
             }
 
             // ✅ Actualizar colores disponibles cuando se selecciona una talla
@@ -3938,11 +3994,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         selectColor.innerHTML += `<option value="${c}">${normalizeColor(c)}</option>`;
                     });
 
-                    // Si solo hay un color, seleccionarlo automáticamente
-                    if (coloresDisponibles.length === 1) {
-                        selectColor.value = coloresDisponibles[0];
-                        checkStock();
-                    }
                 }
             }
 
@@ -4033,7 +4084,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     variationAddedItems.push({ talla, color, cantidad: 1 });
                 }
                 renderVariationAddedList();
-                showToast(tieneVariaciones ? `"${nombre}" (${normalizeTalla(talla)}/${normalizeColor(color)}) agregado` : `"${nombre}" agregado`, "success");
+                pintarResumenVariacion();
+                // Con variaciones la tarjeta del color ya muestra la cantidad: sin aviso.
+                if (!tieneVariaciones) showToast(`"${nombre}" agregado`, "success");
 
                 if (!tieneVariaciones) return;
 
@@ -4347,7 +4400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ventas → src/admin/secciones/ventas.js. window.asegurarModuloVentas()
     // lo carga desde otras partes que necesitan el carrito (pedidos web,
     // modal de variaciones, factura tras un abono) antes de entrar a Ventas.
-    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=9'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
+    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=10'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
     // Apartados → src/admin/secciones/apartados.js
     cargarSeccionDiferida('#apartados', () => import('./src/admin/secciones/apartados.js?v=5'), { abonoApartadoModalInstance, actualizarStock, apartadosCollection, db, eliminarFormatoNumero, formatoMoneda, localProductsMap, openWhatsApp, showToast, verApartadoModalInstance });
     // Finanzas (versión anterior: ingresos/gastos y cierre de caja) →

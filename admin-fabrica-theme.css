@@ -5072,3 +5072,159 @@ body.dark-mode .db-fabrica .fdb-bp-meta .fdb-bp-paid { color: #6fd3a0; }
 .vsel-chip small { font-size: 0.72rem; color: var(--text-tertiary, #999); }
 .vsel-chip.active small { color: var(--brand-700, #a85b8b); }
 .vsel-hint { font-size: 0.85rem; color: var(--text-tertiary, #999); padding: 0.4rem 0; }
+
+/* ── Ventana de color en la caja (Registrar Venta) ──
+   Encabezado con nombre + precio; colores como tarjetas grandes: un toque
+   agrega 1 al ticket, la cifra rosa dice cuántas van y "−" quita una.
+   Abajo, cuánto va de esta prenda en el ticket y "Listo". */
+.vsel-modal .modal-content { border-radius: 20px; overflow: hidden; }
+.vsel-modal .modal-header { align-items: flex-start; padding: 1.1rem 1.35rem 0.9rem; }
+.vsel-modal .vsel-head { min-width: 0; }
+.vsel-modal .modal-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.vsel-modal .vsel-sub { margin-top: 0.15rem; font-size: 0.88rem; color: var(--text-secondary); }
+.vsel-modal .vsel-sub strong { color: var(--brand-700, #a85b8b); font-variant-numeric: tabular-nums; }
+.vsel-modal .modal-body { padding: 1rem 1.35rem 1.1rem; max-height: min(60vh, 520px); overflow-y: auto; }
+.vsel-modal .form-label {
+  margin-bottom: 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+/* Lo reemplazan las tarjetas y el resumen del pie */
+.vsel-modal.vsel-has-vars #variation-stock-display,
+.vsel-modal.vsel-has-vars #variation-added-list,
+.vsel-modal.vsel-has-vars #add-variation-to-cart-btn { display: none !important; }
+
+.vsel-modal #color-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.55rem;
+}
+.vsel-modal .vsel-card { position: relative; min-width: 0; }
+.vsel-modal .vsel-card-add {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 62px;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--border-default, #e3e3e3);
+  border-radius: 14px;
+  background: var(--surface-raised, #fff);
+  color: var(--text-primary, #333);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .08s;
+}
+.vsel-modal .vsel-card-add:hover:not(:disabled) { border-color: var(--brand-400, #e39fc8); }
+.vsel-modal .vsel-card-add:active:not(:disabled) { transform: scale(0.97); background: var(--brand-50, #fff5f9); }
+.vsel-modal .vsel-card.has-qty .vsel-card-add {
+  border-color: var(--brand-500, #D988B9);
+  background: var(--brand-50, #fff5f9);
+}
+.vsel-modal .vsel-card.is-out .vsel-card-add { opacity: 0.55; cursor: not-allowed; }
+.vsel-modal .vsel-card .vsel-dot { width: 30px; height: 30px; }
+.vsel-modal .vsel-card-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.vsel-modal .vsel-card-text .vsel-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vsel-modal .vsel-card-text small { font-size: 0.74rem; color: var(--text-tertiary, #999); }
+.vsel-modal .vsel-plus { color: var(--brand-500, #D988B9); font-size: 1.05rem; }
+.vsel-modal .vsel-qty {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--brand-500, #D988B9);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+}
+/* Con cantidad: deja espacio a la derecha para "−" */
+.vsel-modal .vsel-card.has-qty .vsel-card-add { padding-right: 3.1rem; }
+.vsel-modal .vsel-card-minus {
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-default, #e3e3e3);
+  border-radius: 10px;
+  background: var(--surface-raised, #fff);
+  color: var(--text-primary, #333);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vsel-modal .vsel-card-minus:hover { border-color: #d9534f; color: #d9534f; }
+
+.vsel-modal .modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1.35rem;
+  background: var(--surface-base, #f8f7f4);
+}
+.vsel-modal .vsel-summary {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+.vsel-modal .vsel-summary i { color: var(--brand-600, #C273A2); margin-right: 0.2rem; }
+.vsel-modal .vsel-summary-empty { color: var(--text-tertiary, #999); }
+.vsel-modal .modal-footer .btn { margin: 0; min-width: 120px; height: 44px; border-radius: 12px; font-weight: 600; }
+@media (max-width: 575.98px) {
+  .vsel-modal #color-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vsel-modal .vsel-card .vsel-dot { width: 24px; height: 24px; }
+  .vsel-modal .modal-footer { flex-wrap: wrap; }
+  .vsel-modal .vsel-summary { flex-basis: 100%; }
+  .vsel-modal .modal-footer .btn { flex: 1; }
+}
+
+/* ── Caja en computador: la página no se desplaza ──
+   El alto de la caja es el de la pantalla: buscador y categorías fijos
+   arriba, solo la cuadrícula de productos se desplaza por dentro, y el
+   ticket ocupa toda la columna derecha. */
+@media (min-width: 992px) {
+  .fab-page #ventas #sales-form-view:not([style*="none"]) .pos-layout {
+    height: calc(100vh - 5.2rem);
+    height: calc(100dvh - 5.2rem);
+    min-height: 470px;
+    align-items: stretch;
+  }
+  .fab-page #ventas #sales-form-view:not([style*="none"]) .pos-catalog {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .fab-page #ventas #sales-form-view:not([style*="none"]) .pos-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+    padding: 2px 4px 0.75rem 2px;
+    scrollbar-width: thin;
+  }
+  .fab-page #ventas #sales-form-view:not([style*="none"]) .pos-ticket {
+    position: static;
+    height: 100%;
+    min-height: 0;
+  }
+  body.fab-page:has(#ventas.active #sales-form-view:not([style*="none"])) .admin-main { padding-bottom: 0.9rem; }
+}
