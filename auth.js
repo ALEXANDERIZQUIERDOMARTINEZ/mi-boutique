@@ -132,13 +132,14 @@ export const ROLES = {
     },
     VENDEDOR: {
         nombre: 'Vendedor',
-        descripcion: 'Registra ventas, ve inventario y gestiona clientes y apartados',
-        // Sin Dashboard: ahí están las ventas, utilidad e inversión del
-        // negocio, que son solo para el administrador.
+        descripcion: 'Ve el Dashboard; registra, modifica, anula y elimina ventas; ve inventario y gestiona clientes y apartados',
         permisos: [
+            PERMISOS.DASHBOARD_VER,
             PERMISOS.VENTAS_VER,
             PERMISOS.VENTAS_CREAR,
             PERMISOS.VENTAS_EDITAR,
+            PERMISOS.VENTAS_ANULAR,
+            PERMISOS.VENTAS_ELIMINAR,
             PERMISOS.PRODUCTOS_VER,
             PERMISOS.CLIENTES_VER,
             PERMISOS.CLIENTES_CREAR,
