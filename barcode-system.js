@@ -90,11 +90,19 @@
     // GENERACIÓN VISUAL DE CÓDIGOS DE BARRAS
     // ========================================================================
 
+    // Formato para dibujar un código: EAN-13 cuando lo es (12/13 dígitos con
+    // dígito verificador correcto); cualquier otro largo o con letras se
+    // dibuja como CODE128, que admite la cantidad de caracteres que sea.
+    function formatoBarcode(codigo) {
+        return validarCodigoBarrasLocal(String(codigo || '')).valido ? 'EAN13' : 'CODE128';
+    }
+    window.formatoBarcode = formatoBarcode;
+
     window.generarBarcodeVisual = async function(codigo, elementId = 'barcode-svg') {
         try {
             await window.loadExternalLib('jsbarcode');
             JsBarcode(`#${elementId}`, codigo, {
-                format: 'EAN13',
+                format: formatoBarcode(codigo),
                 width: 2,
                 height: 100,
                 displayValue: true,
@@ -120,11 +128,23 @@
             // Validar como EAN-13/UPC-A. Si no lo es, puede tratarse de una
             // etiqueta QR que codifica la referencia del producto (ver
             // buscarProductoPorCodigo) en vez de un código de barras numérico.
+            // Los códigos pueden tener la cantidad de caracteres que sea: si
+            // no es un EAN-13/UPC-A se busca tal cual en codigoBarras y, si
+            // no aparece, como referencia del producto.
             const validacion = validarCodigoBarras(codigo);
             if (!validacion.valido) {
-                const porReferencia = await buscarProductoPorCodigo(codigo);
+                const texto = String(codigo || '').trim();
+                if (!texto) return null;
+                const mapaLocal = window.localProductsMap;
+                if (mapaLocal) {
+                    const textoMin = texto.toLowerCase();
+                    for (const [id, p] of mapaLocal) {
+                        if (String(p.codigoBarras || '').trim().toLowerCase() === textoMin) return { id, ...p };
+                    }
+                }
+                const porReferencia = await buscarProductoPorCodigo(texto);
                 if (porReferencia) return porReferencia;
-                showToast(`Código inválido: ${validacion.mensaje}`, 'warning');
+                showToast('No se encontró ningún producto con ese código', 'warning');
                 return null;
             }
 
@@ -321,7 +341,13 @@
                                 Html5QrcodeSupportedFormats.EAN_13,
                                 Html5QrcodeSupportedFormats.EAN_8,
                                 Html5QrcodeSupportedFormats.UPC_A,
+                                Html5QrcodeSupportedFormats.UPC_E,
                                 Html5QrcodeSupportedFormats.CODE_128,
+                                Html5QrcodeSupportedFormats.CODE_39,
+                                Html5QrcodeSupportedFormats.CODE_93,
+                                Html5QrcodeSupportedFormats.ITF,
+                                Html5QrcodeSupportedFormats.CODABAR,
+                                Html5QrcodeSupportedFormats.QR_CODE,
                             ],
                             experimentalFeatures: {
                                 useBarCodeDetectorIfSupported: true
@@ -354,6 +380,7 @@
                                 if (mapa && mapa.size > 0) {
                                     for (const [id, p] of mapa) {
                                         if (p.codigoBarras === texto ||
+                                            String(p.codigoBarras || '').trim().toLowerCase() === texto.toLowerCase() ||
                                             (ean13 && p.codigoBarras === ean13) ||
                                             p.codigo === texto) {
                                             productoId = id;
@@ -433,8 +460,7 @@
 
                     const codigo = barcodeBuffer || barcodeScannerInput.value;
 
-                    if (codigo.length < 12) {
-                        showToast('Código muy corto', 'warning');
+                    if (!codigo.trim()) {
                         barcodeBuffer = '';
                         barcodeScannerInput.value = '';
                         return;

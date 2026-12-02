@@ -274,7 +274,8 @@
     function renderBarcodeSvg(codigo) {
         const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         JsBarcode(svgEl, codigo, {
-            format: 'EAN13',
+            // EAN-13 si lo es; cualquier otro largo o con letras, CODE128.
+            format: window.formatoBarcode ? window.formatoBarcode(codigo) : 'EAN13',
             width: 1.6,
             height: 45,
             displayValue: true,
