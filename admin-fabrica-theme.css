@@ -2528,6 +2528,50 @@ body.fab-page:not(.modal-open) {
   border-radius: 12px;
   font-size: 1rem;
 }
+/* Computador (caja POS): más compacto. En PCs con escala de Windows al
+   125–150 % la pantalla útil queda en ~1240×650, y con fotos 4:5 solo se
+   veía fila y media de productos y el total/"Cobrar" quedaban cortados.
+   Fotos cuadradas y más columnas, buscador y ticket más bajos, y el ticket
+   limitado a la altura visible para que "Cobrar" siempre se vea. */
+@media (min-width: 992px) {
+  .fab-page #ventas .pos-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    gap: 1rem;
+  }
+  .fab-page #ventas .pos-catalog-tools { gap: 0.45rem; margin-bottom: 0.6rem; }
+  .fab-page #ventas .pos-search input { height: 42px; font-size: 15px; border-radius: 12px; }
+  .fab-page #ventas .pos-barcode .form-control { height: 36px; font-size: 14px; }
+  .fab-page #ventas .pos-tool-btn { width: 36px; height: 36px; }
+  .fab-page #ventas .pos-cat { height: 30px; padding: 0 0.7rem; font-size: 0.76rem; }
+  .fab-page #ventas .pos-grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 0.5rem;
+  }
+  .fab-page #ventas .pos-tile { padding: 0.3rem 0.3rem 0.45rem; border-radius: 12px; }
+  .fab-page #ventas .pos-tile-img { aspect-ratio: 1 / 1; border-radius: 8px; margin-bottom: 0.2rem; }
+  .fab-page #ventas .pos-tile-name { font-size: 0.74rem; -webkit-line-clamp: 1; }
+  .fab-page #ventas .pos-tile-price { font-size: 0.76rem; }
+
+  .fab-page #ventas .pos-ticket {
+    top: 0.75rem;
+    max-height: calc(100vh - 9.5rem);
+    min-height: 420px;
+  }
+  .fab-page #ventas .pos-ticket-scroll { gap: 0.5rem; padding: 0.75rem 0.75rem 0.5rem; }
+  .fab-page #ventas .pos-client .sv-client-input { height: 44px; }
+  .fab-page #ventas .pos-client .sv-btn-add-client-icon { width: 44px; height: 44px; }
+  .fab-page #ventas .pos-type-field .form-select,
+  .fab-page #ventas .pos-type-field .form-control { height: 36px; font-size: 14px; }
+  .fab-page #ventas .pos-ticket-empty { padding: 0.8rem 0.5rem; }
+  .fab-page #ventas .pos-checkout { gap: 0.45rem; padding: 0.6rem 0.75rem 0.75rem; }
+  .fab-page #ventas .pos-total strong { font-size: 1.45rem; }
+  .fab-page #ventas .pos-charge-btn { padding: 0.7rem; }
+}
+/* Pantallas anchas (sin escala): una columna más de productos */
+@media (min-width: 1500px) {
+  .fab-page #ventas .pos-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
 /* Celular: barra fija con el total */
 .fab-page #ventas .pos-mobile-bar { display: none; }
 @media (max-width: 991.98px) {
