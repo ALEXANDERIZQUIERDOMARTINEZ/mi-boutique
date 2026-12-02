@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="admin-styles.css?v=2.6.4">
     <!-- Mismo tema que admin-fabrica.html (colores, Poppins, tarjetas, menú
          "Más" en el celular y modo oscuro). Todo va bajo body.fab-page. -->
-    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.45">
+    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.46">
 
     <!-- Logo/Icon -->
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -1103,51 +1103,52 @@
                                     </div>
                                 </div>
 
-                                <!-- Cobro -->
+                            </div>
+
+                            <!-- Pie fijo: descuento, recibido, opciones, total y "Cobrar".
+                                 Siempre a la vista; solo los productos del ticket se desplazan. -->
+                            <div class="pos-checkout">
                                 <div class="pos-pay">
-                                    <div class="sv-summary-row sv-summary-row--discount">
-                                        <span>Descuento</span>
-                                        <div class="sv-discount-row">
-                                            <input type="text" inputmode="numeric" id="venta-descuento" class="form-control form-control-sm" value="0">
-                                            <select class="form-select form-select-sm" id="venta-descuento-tipo">
-                                                <option value="fijo">$ Fijo</option>
-                                                <option value="porcentaje">%</option>
-                                            </select>
+                                    <div class="pos-pay-grid">
+                                        <div class="pos-pay-field">
+                                            <span class="pos-label">Descuento</span>
+                                            <div class="sv-discount-row">
+                                                <input type="text" inputmode="numeric" id="venta-descuento" class="form-control form-control-sm" value="0" aria-label="Descuento">
+                                                <select class="form-select form-select-sm" id="venta-descuento-tipo" aria-label="Tipo de descuento">
+                                                    <option value="fijo">$</option>
+                                                    <option value="porcentaje">%</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <!-- Radio oculto para compatibilidad JS (siempre efectivo) -->
+                                        <input type="radio" class="btn-check" name="metodo-pago-radio" id="metodo-efectivo" value="efectivo" checked style="display:none;">
+                                        <div id="efectivo-fields" class="sv-pay-input pos-pay-field">
+                                            <span class="pos-label">Recibido</span>
+                                            <input type="text" inputmode="numeric" id="efectivo-recibido" class="form-control" placeholder="$0" aria-label="Efectivo recibido">
                                         </div>
                                     </div>
-
-                                    <!-- Radio oculto para compatibilidad JS (siempre efectivo) -->
-                                    <input type="radio" class="btn-check" name="metodo-pago-radio" id="metodo-efectivo" value="efectivo" checked style="display:none;">
-                                    <div id="efectivo-fields" class="sv-pay-input">
-                                        <div class="sv-pay-row">
-                                            <span class="sv-pay-label">Recibido</span>
-                                            <input type="text" inputmode="numeric" id="efectivo-recibido" class="form-control" placeholder="0">
-                                        </div>
-                                        <div id="vuelto-efectivo-info" class="sv-change-info" style="display:none;">
-                                            <i class="bi bi-arrow-return-right me-1"></i>Vuelto: <strong><span id="vuelto-amount">$0</span></strong>
-                                        </div>
+                                    <div id="vuelto-efectivo-info" class="sv-change-info" style="display:none;">
+                                        <i class="bi bi-arrow-return-right me-1"></i>Vuelto: <strong><span id="vuelto-amount">$0</span></strong>
                                     </div>
 
-                                    <textarea id="venta-observaciones" class="form-control form-control-sm sv-observaciones" rows="1" placeholder="Observaciones (opcional)..."></textarea>
+                                    <textarea id="venta-observaciones" class="form-control form-control-sm sv-observaciones" rows="1" placeholder="Nota de la venta (opcional)"></textarea>
 
-                                    <div class="sv-payment-options">
+                                    <div class="pos-pay-options">
                                         <label class="sv-toggle-label">
                                             <input class="form-check-input" type="checkbox" id="venta-whatsapp" disabled>
                                             <span>Pedido WhatsApp</span>
                                         </label>
                                         <label class="sv-toggle-label delivery-fields" style="display:none;">
                                             <input class="form-check-input" type="checkbox" id="ruta-pagada-transferencia">
-                                            <span>Ruta pagada por transferencia</span>
+                                            <span>Ruta por transferencia</span>
                                         </label>
+                                        <button type="button" id="btn-enviar-cotizacion" class="sv-quote-btn" title="Enviar cotización al cliente">
+                                            <i class="bi bi-send"></i> Cotizar
+                                        </button>
                                     </div>
-                                    <button type="button" id="btn-enviar-cotizacion" class="sv-quote-btn">
-                                        <i class="bi bi-send"></i> Enviar cotización al cliente
-                                    </button>
                                 </div>
-                            </div>
 
-                            <!-- Total + Cobrar -->
-                            <div class="pos-checkout">
                                 <div class="pos-total">
                                     <span>Total</span>
                                     <strong id="venta-total">$0</strong>
