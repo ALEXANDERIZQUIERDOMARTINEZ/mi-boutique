@@ -4684,20 +4684,26 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             .filter(v => (parseFloat(v.stock) || 0) > 0)
             .sort((a, b) => (parseFloat(b.stock) || 0) - (parseFloat(a.stock) || 0));
         if (!conStock.length) return '';
+        // Formato sobrio para WhatsApp: sin emojis decorativos (▫️ se ve como
+        // cuadros grises en iPhone), viñetas "•" y negrita solo en lo clave.
         const lineas = conStock.map(v => {
             const talla = normalizarVariacionProdFab(v.talla) ? ` (talla ${v.talla})` : '';
             const n = parseFloat(v.stock) || 0;
-            const cant = conCantidad ? ` → *${n}* und.` : '';
-            return `▫️ ${nombreCarrito(v.color || 'Único')}${talla}${cant}`;
+            const cant = conCantidad ? `  ·  ${n} und.` : '';
+            return `• ${nombreCarrito(v.color || 'Único')}${talla}${cant}`;
         });
         const descripcion = (p.descripcion || '').trim().replace(/\s+/g, ' ');
-        const partes = [`🛍️ *${nombreCarrito(p.nombre || 'Producto').toUpperCase()}*`];
-        if (descripcion) partes[0] += `\n_${descripcion}_`;
-        partes.push(`💰 Precio: *${formatoMonedaDashboard.format(p.precioMayor || 0)}*`);
-        partes.push(`🎨 *Colores disponibles:*\n${lineas.join('\n')}`);
+        const precio = formatoMonedaDashboard.format(p.precioMayor || 0).replace(/\s/g, '');
+        const encabezado = [`*${nombreCarrito(p.nombre || 'Producto').toUpperCase()}*`];
+        if (descripcion) encabezado.push(`_${descripcion}_`);
+        const partes = [
+            encabezado.join('\n'),
+            `Precio: *${precio}*`,
+            `*Colores disponibles*\n${lineas.join('\n')}`
+        ];
         if (conCantidad) {
             const unidades = conStock.reduce((s, v) => s + (parseFloat(v.stock) || 0), 0);
-            partes.push(`📦 *Total: ${unidades} unidad${unidades === 1 ? '' : 'es'}*`);
+            partes.push(`Total: *${unidades} unidad${unidades === 1 ? '' : 'es'}*`);
         }
         return partes.join('\n\n');
     }
@@ -4740,7 +4746,10 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
         elegirFormatoCopia(conStock.length, (formato) => {
             const bloques = conStock.map(p => bloqueDisponibilidad(p, formato === 'cantidades'));
             const fecha = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long' });
-            const texto = `✨ *DISPONIBILIDAD MISHELL'ES* ✨\n📅 ${fecha}\n\n${bloques.join('\n\n━━━━━━━━━━━━━━━\n\n')}`;
+            // Un solo producto: solo su ficha. Varios: encabezado + separador fino.
+            const texto = bloques.length === 1
+                ? bloques[0]
+                : `*MISHELL'ES*\nDisponibilidad · ${fecha}\n\n${bloques.join('\n\n— — — — —\n\n')}`;
             copiarAlPortapapeles(texto).then(ok => {
                 if (ok) {
                     marcarCopiado(btn);
