@@ -4531,6 +4531,17 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('admin:productos-actualizados', pintarSiVisible);
         alEntrarSeccion('#ventas', () => { if (sucio) pintar(); cargarMasVendidos(); });
 
+        // El administrador de contraseñas del navegador a veces rellena el
+        // campo del lector de código de barras con el correo guardado: se
+        // limpia al cargar y al entrar a la caja.
+        const limpiarAutorrelleno = () => {
+            const bc = document.getElementById('barcode-scanner-input');
+            if (bc && bc.value.includes('@')) bc.value = '';
+        };
+        limpiarAutorrelleno();
+        setTimeout(limpiarAutorrelleno, 800);
+        alEntrarSeccion('#ventas', limpiarAutorrelleno);
+
         // Celular: barra fija con el total que lleva al ticket.
         const barra = document.getElementById('pos-mobile-bar');
         const totalEl = document.getElementById('venta-total');

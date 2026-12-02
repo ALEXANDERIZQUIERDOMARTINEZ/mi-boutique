@@ -984,8 +984,10 @@
                                 <div class="pos-tools-row">
                                     <div class="pos-barcode">
                                         <i class="bi bi-upc-scan"></i>
-                                        <input type="text" id="barcode-scanner-input" class="form-control"
-                                               placeholder="Escanear código de barras..." autocomplete="off">
+                                        <input type="search" id="barcode-scanner-input" name="pos-codigo-barras" class="form-control"
+                                               placeholder="Escanear código de barras..." autocomplete="one-time-code"
+                                               autocorrect="off" autocapitalize="off" spellcheck="false"
+                                               data-lpignore="true" data-1p-ignore data-form-type="other">
                                     </div>
                                     <button type="button" class="pos-tool-btn d-md-none" id="btn-camera-scanner"
                                             data-bs-toggle="modal" data-bs-target="#cameraScannerModal"
@@ -4473,7 +4475,7 @@
     </script>
 
     <script src="connection-status.js?v=1.0.0" defer></script>
-    <script type="module" src="admin.js?v=4.2.14"></script>
+    <script type="module" src="admin.js?v=4.2.15"></script>
     <script type="module" src="admin-auth-init.js?v=1.3.5"></script>
     <script type="module" src="auditoria.js?v=1.1.0"></script>
 
