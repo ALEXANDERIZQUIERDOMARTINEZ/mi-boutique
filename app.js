@@ -466,7 +466,8 @@ function applyFiltersAndRender() {
         filtered = filtered.filter(p =>
             p.nombre.toLowerCase().includes(finalSearchTerm) ||
             (p.descripcion || '').toLowerCase().includes(finalSearchTerm) ||
-            (p.codigo || '').toLowerCase().includes(finalSearchTerm)
+            (p.codigo || '').toLowerCase().includes(finalSearchTerm) ||
+            String(p.codigoBarras || '').trim().toLowerCase().includes(finalSearchTerm.trim())
         );
     }
 
