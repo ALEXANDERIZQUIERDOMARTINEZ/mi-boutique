@@ -2338,7 +2338,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const agotado = stockTotal <= 0;
             return `<li class="list-group-item list-group-item-action product-search-item${agotado ? ' disabled' : ''}"${agotado ? ' style="opacity:0.5;cursor:not-allowed"' : ''}
                 data-product-id="${escBusqueda(id)}" data-product-name="${escBusqueda(String(d.nombre ?? '').toLowerCase())}"
-                data-product-code="${escBusqueda(String(d.codigo ?? '').toLowerCase())}" data-categoria="${escBusqueda(d.categoriaId || '')}"
+                data-product-code="${escBusqueda(String(d.codigo ?? '').toLowerCase())}" data-product-barcode="${escBusqueda(String(d.codigoBarras ?? '').trim().toLowerCase())}" data-categoria="${escBusqueda(d.categoriaId || '')}"
                 data-stock="${stockTotal}" data-visible="${d.visible ? 'true' : 'false'}" data-precio-original="${d.precioDetal || 0}"
                 data-total-sales="${window.productSalesCount.get(id) || 0}">
                 <div class="pm-product-item">
@@ -3576,7 +3576,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (searchTerm) {
                     const itemName = item.dataset.productName || '';
                     const itemCode = item.dataset.productCode || '';
-                    if (!itemName.includes(searchTerm) && !itemCode.includes(searchTerm)) {
+                    const itemBarcode = item.dataset.productBarcode || '';
+                    if (!itemName.includes(searchTerm) && !itemCode.includes(searchTerm) && !itemBarcode.includes(searchTerm.trim())) {
                         return false;
                     }
                 }
@@ -4160,7 +4161,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Calcular stock total del producto
                 const stockTotal = obtenerStockTotalProducto(product);
 
-                const matchesSearch = productName.includes(searchVal) || productCode.includes(searchVal);
+                const productBarcode = String(product.codigoBarras ?? '').trim().toLowerCase();
+                const matchesSearch = productName.includes(searchVal) || productCode.includes(searchVal) || (!!searchVal.trim() && productBarcode.includes(searchVal.trim()));
                 const matchesCategory = (categoryVal === '' || categoryId === categoryVal);
                 const matchesSupplier = (supplierVal === '' || supplierName === supplierVal);
                 // Filtro de pocas unidades (LÓGICA CORRECTA):
@@ -4478,7 +4480,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const mayorista = tipoVentaEl?.value === 'mayorista';
             const filtrados = disponibles.filter(({ p }) =>
                 (!categoriaActiva || p.categoriaId === categoriaActiva) &&
-                (!texto || normalizar(p.nombre).includes(texto) || normalizar(p.codigo).includes(texto) || String(p.codigoBarras || '').includes(texto)));
+                (!texto || normalizar(p.nombre).includes(texto) || normalizar(p.codigo).includes(texto) || normalizar(p.codigoBarras).includes(texto.trim())));
 
             const tituloGridEl = document.getElementById('pos-grid-title');
             if (tituloGridEl) {
