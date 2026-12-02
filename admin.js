@@ -3913,23 +3913,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 // Una fila por color: bolita, nombre, lo que queda (stock menos
-                // lo que ya va en el ticket) y a la derecha − cantidad +.
-                // Tocar la fila también agrega 1.
+                // lo que ya va en el ticket) y cuántas van. Tocarla agrega 1 y
+                // cierra la ventana; la cantidad se ajusta luego en el ticket.
                 colorChips.innerHTML = opciones.map(o => {
                     const enTicket = enTicketDe(talla, o.value);
                     const quedan = Math.max(0, stockDe(talla, o.value) - enTicket);
-                    return `<div class="vsel-row${enTicket ? ' has-qty' : ''}${quedan ? '' : ' is-out'}" data-value="${o.value}">
+                    return `<button type="button" class="vsel-row" data-value="${o.value}" ${quedan ? '' : 'disabled'}>
                         <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
                         <span class="vsel-row-text">
                             <span class="vsel-name">${o.textContent}</span>
                             <small>${quedan ? `${quedan} disponible${quedan === 1 ? '' : 's'}` : 'Sin más unidades'}</small>
                         </span>
-                        <span class="vsel-stepper">
-                            <button type="button" class="vsel-card-minus" data-value="${o.value}" ${enTicket ? '' : 'disabled'} aria-label="Quitar uno de ${o.textContent}"><i class="bi bi-dash-lg"></i></button>
-                            <span class="vsel-qty">${enTicket}</span>
-                            <button type="button" class="vsel-card-add" data-value="${o.value}" ${quedan ? '' : 'disabled'} aria-label="Agregar ${o.textContent}"><i class="bi bi-plus-lg"></i></button>
-                        </span>
-                    </div>`;
+                        ${enTicket ? `<span class="vsel-in-ticket">${enTicket} en el ticket</span>` : ''}
+                        <i class="bi bi-plus-circle vsel-row-plus"></i>
+                    </button>`;
                 }).join('');
             }
             // Unidades de esta prenda/talla/color que ya van en el ticket.
@@ -3938,40 +3935,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     .filter(it => it.productoId === productId && (it.talla || '') === talla && (it.color || '') === color)
                     .reduce((s, it) => s + (it.cantidad || 0), 0);
             }
-            function quitarUnoDelTicket(talla, color) {
-                const idx = (window.ventaItems || []).findIndex(it => it.productoId === productId && (it.talla || '') === talla && (it.color || '') === color);
-                if (idx === -1) return;
-                const it = window.ventaItems[idx];
-                it.cantidad -= 1;
-                if (it.cantidad <= 0) window.ventaItems.splice(idx, 1);
-                else it.total = it.cantidad * it.precio;
-                const added = variationAddedItems.find(a => a.talla === talla && a.color === color);
-                if (added) {
-                    added.cantidad -= 1;
-                    if (added.cantidad <= 0) variationAddedItems.splice(variationAddedItems.indexOf(added), 1);
-                }
-                if (typeof window.recalcularPreciosMayoristas === 'function') window.recalcularPreciosMayoristas();
-                window.renderCarrito?.();
-                window.calcularTotalVentaGeneral();
-                renderVariationAddedList();
-                pintarColorChips();
-                pintarResumenVariacion();
-            }
             tallaChips.addEventListener('click', (e) => {
                 const b = e.target.closest('.vsel-chip'); if (!b || b.disabled) return;
                 selectTalla.value = b.dataset.value;
                 selectTalla.dispatchEvent(new Event('change'));
             });
             colorChips.addEventListener('click', (e) => {
-                const menos = e.target.closest('.vsel-card-minus');
-                if (menos) { quitarUnoDelTicket(selectTalla.value, menos.dataset.value); return; }
-                if (e.target.closest('.vsel-card-minus')) return; // deshabilitado
-                const b = e.target.closest('.vsel-card-add') || e.target.closest('.vsel-row');
-                if (!b || b.disabled || b.classList.contains('is-out')) return;
+                const b = e.target.closest('.vsel-row');
+                if (!b || b.disabled) return;
                 selectColor.value = b.dataset.value;
                 selectColor.dispatchEvent(new Event('change'));
-                // Un toque = agregar 1 (usa el mismo flujo del botón "Añadir").
-                if (!addBtn.disabled) addBtn.click();
+                // Un toque = agregar 1 (mismo flujo del botón "Añadir") y cerrar.
+                if (addBtn.disabled) return;
+                addBtn.click();
+                selectVariationModalInstance.hide();
             });
 
             // ✅ Si es talla única, pre-seleccionar y disparar checkStock
@@ -4088,8 +4065,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 renderVariationAddedList();
                 pintarResumenVariacion();
-                // Con variaciones la tarjeta del color ya muestra la cantidad: sin aviso.
-                if (!tieneVariaciones) showToast(`"${nombre}" agregado`, "success");
+                showToast(tieneVariaciones ? `${nombre} · ${normalizeColor(color)} agregado` : `"${nombre}" agregado`, "success");
 
                 if (!tieneVariaciones) return;
 
