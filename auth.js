@@ -132,7 +132,7 @@ export const ROLES = {
     },
     VENDEDOR: {
         nombre: 'Vendedor',
-        descripcion: 'Ve el Dashboard; registra, modifica, anula y elimina ventas; ve inventario y gestiona clientes y apartados',
+        descripcion: 'Ve el Dashboard; registra, modifica, anula y elimina ventas; ve y edita productos; gestiona clientes y apartados',
         permisos: [
             PERMISOS.DASHBOARD_VER,
             PERMISOS.VENTAS_VER,
@@ -141,6 +141,7 @@ export const ROLES = {
             PERMISOS.VENTAS_ANULAR,
             PERMISOS.VENTAS_ELIMINAR,
             PERMISOS.PRODUCTOS_VER,
+            PERMISOS.PRODUCTOS_EDITAR,
             PERMISOS.CLIENTES_VER,
             PERMISOS.CLIENTES_CREAR,
             PERMISOS.APARTADOS_VER,
