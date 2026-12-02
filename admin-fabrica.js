@@ -4866,15 +4866,15 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
     categoriaFilter.addEventListener('change', renderTabla);
     lowStockToggle.addEventListener('change', renderTabla);
 
-    // ── "Inventario en 0" (uso único) ──
+    // ── "Inventario en 0" ──
     // Pone en 0 el stock de todas las tallas/colores de todos los productos
-    // de Fábrica (los productos y sus variaciones se conservan). Una vez
-    // usado, se guarda config/inventarioFabricaEnCero y el botón desaparece
-    // para todos los usuarios y dispositivos. Solo lo ve quien tiene
-    // inventario_fabrica_gestionar.
+    // de Fábrica (los productos y sus variaciones se conservan), para el
+    // conteo físico. Se puede usar cuantas veces se necesite (antes era de
+    // un solo uso). Antes de tocar nada descarga un respaldo .json con el
+    // stock actual. config/inventarioFabricaEnCero guarda la última vez.
+    // Solo lo ve quien tiene inventario_fabrica_gestionar.
     const btnCero = document.getElementById('prodfab-btn-cero');
     const refInventarioEnCero = doc(db, 'config', 'inventarioFabricaEnCero');
-    let inventarioEnCeroUsado = true; // oculto hasta confirmar que no se ha usado
     let ponerEnCeroEnCurso = false;
     const puedeGestionarInventario = () => {
         const ctx = window.appContext;
@@ -4883,14 +4883,9 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
     };
     const actualizarBotonCero = () => {
         if (!btnCero) return;
-        btnCero.hidden = inventarioEnCeroUsado || !puedeGestionarInventario();
+        btnCero.hidden = !puedeGestionarInventario();
     };
-    onSnapshot(refInventarioEnCero, (snap) => {
-        inventarioEnCeroUsado = snap.exists() && snap.data().hecho === true;
-        actualizarBotonCero();
-    }, (error) => {
-        console.warn('No se pudo leer el estado de "Inventario en 0":', error);
-    });
+    actualizarBotonCero();
     window.addEventListener('adminAuthReady', actualizarBotonCero);
     // El botón de historial depende del permiso de Auditoría: repintar las
     // tarjetas cuando se conocen (o cambian) los permisos.
@@ -4899,7 +4894,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
     window.addEventListener('adminPermisosActualizados', actualizarBotonCero);
 
     btnCero?.addEventListener('click', async () => {
-        if (ponerEnCeroEnCurso || inventarioEnCeroUsado || !puedeGestionarInventario()) return;
+        if (ponerEnCeroEnCurso || !puedeGestionarInventario()) return;
         const conStock = productos.filter(p => stockTotal(p) > 0);
         const unidades = conStock.reduce((s, p) => s + stockTotal(p), 0);
         if (!conStock.length) {
@@ -4908,12 +4903,35 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
         }
         const ok = await confirmarFab({
             titulo: '¿Poner todo el inventario en 0?',
-            mensaje: `Se va a dejar en 0 el stock de ${conStock.length} producto${conStock.length === 1 ? '' : 's'} (${unidades} unidades en total). Los productos, tallas y colores se conservan. Esto no se puede deshacer y el botón desaparecerá después de usarlo.`,
+            mensaje: `Se va a dejar en 0 el stock de ${conStock.length} producto${conStock.length === 1 ? '' : 's'} (${unidades} unidades en total). Los productos, tallas y colores se conservan. Antes se descargará un respaldo (.json) con el stock actual: guárdalo.`,
             confirmar: 'Sí, poner en 0',
             tono: 'danger',
             icono: 'bi-arrow-counterclockwise'
         });
         if (!ok) return;
+
+        // Respaldo del stock actual antes de tocar nada.
+        try {
+            const ahora = new Date();
+            const respaldo = {
+                tipo: 'respaldo-stock-fabrica',
+                version: 1,
+                fecha: ahora.toISOString(),
+                productos: productos.map(p => ({
+                    id: p.id,
+                    nombre: p.nombre || '',
+                    variaciones: (p.variaciones || []).map(v => ({ talla: v.talla || '', color: v.color || '', stock: parseInt(v.stock, 10) || 0 }))
+                }))
+            };
+            const url = URL.createObjectURL(new Blob([JSON.stringify(respaldo, null, 2)], { type: 'application/json' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `respaldo-inventario-fabrica-${ahora.toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        } catch (e) {
+            console.warn('No se pudo descargar el respaldo del inventario:', e);
+        }
 
         ponerEnCeroEnCurso = true;
         btnCero.disabled = true;
@@ -4941,8 +4959,6 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                 productos: conStock.length,
                 unidades
             });
-            inventarioEnCeroUsado = true;
-            actualizarBotonCero();
             showToast(`Listo: ${conStock.length} productos quedaron con stock en 0.`, 'success');
         } catch (error) {
             console.error('Error poniendo el inventario en 0:', error);
