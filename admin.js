@@ -3912,22 +3912,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     colorChips.innerHTML = '<span class="vsel-hint">Sin colores disponibles en esta talla</span>';
                     return;
                 }
-                // Tarjeta por color: un toque agrega 1 al ticket. Muestra lo que
-                // queda (stock menos lo que ya va en el ticket) y cuántas van.
+                // Una fila por color: bolita, nombre, lo que queda (stock menos
+                // lo que ya va en el ticket) y a la derecha − cantidad +.
+                // Tocar la fila también agrega 1.
                 colorChips.innerHTML = opciones.map(o => {
                     const enTicket = enTicketDe(talla, o.value);
                     const quedan = Math.max(0, stockDe(talla, o.value) - enTicket);
-                    return `<div class="vsel-card${enTicket ? ' has-qty' : ''}${quedan ? '' : ' is-out'}">
-                        <button type="button" class="vsel-card-add" data-value="${o.value}" ${quedan ? '' : 'disabled'}
-                            aria-label="Agregar ${o.textContent}">
-                            <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
-                            <span class="vsel-card-text">
-                                <span class="vsel-name">${o.textContent}</span>
-                                <small>${quedan ? `${quedan} disponible${quedan === 1 ? '' : 's'}` : 'Sin más unidades'}</small>
-                            </span>
-                            ${enTicket ? `<span class="vsel-qty">${enTicket}</span>` : '<i class="bi bi-plus-lg vsel-plus"></i>'}
-                        </button>
-                        ${enTicket ? `<button type="button" class="vsel-card-minus" data-value="${o.value}" aria-label="Quitar uno de ${o.textContent}"><i class="bi bi-dash-lg"></i></button>` : ''}
+                    return `<div class="vsel-row${enTicket ? ' has-qty' : ''}${quedan ? '' : ' is-out'}" data-value="${o.value}">
+                        <span class="vsel-dot" style="background:${getColorHex(o.value)}"></span>
+                        <span class="vsel-row-text">
+                            <span class="vsel-name">${o.textContent}</span>
+                            <small>${quedan ? `${quedan} disponible${quedan === 1 ? '' : 's'}` : 'Sin más unidades'}</small>
+                        </span>
+                        <span class="vsel-stepper">
+                            <button type="button" class="vsel-card-minus" data-value="${o.value}" ${enTicket ? '' : 'disabled'} aria-label="Quitar uno de ${o.textContent}"><i class="bi bi-dash-lg"></i></button>
+                            <span class="vsel-qty">${enTicket}</span>
+                            <button type="button" class="vsel-card-add" data-value="${o.value}" ${quedan ? '' : 'disabled'} aria-label="Agregar ${o.textContent}"><i class="bi bi-plus-lg"></i></button>
+                        </span>
                     </div>`;
                 }).join('');
             }
@@ -3964,7 +3965,9 @@ document.addEventListener('DOMContentLoaded', () => {
             colorChips.addEventListener('click', (e) => {
                 const menos = e.target.closest('.vsel-card-minus');
                 if (menos) { quitarUnoDelTicket(selectTalla.value, menos.dataset.value); return; }
-                const b = e.target.closest('.vsel-card-add'); if (!b || b.disabled) return;
+                if (e.target.closest('.vsel-card-minus')) return; // deshabilitado
+                const b = e.target.closest('.vsel-card-add') || e.target.closest('.vsel-row');
+                if (!b || b.disabled || b.classList.contains('is-out')) return;
                 selectColor.value = b.dataset.value;
                 selectColor.dispatchEvent(new Event('change'));
                 // Un toque = agregar 1 (usa el mismo flujo del botón "Añadir").
