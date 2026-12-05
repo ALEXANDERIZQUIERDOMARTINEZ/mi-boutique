@@ -2560,108 +2560,159 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Reconstruye la tabla de inventario (filas + códigos de barras) a
-        // partir de localProductsMap, ya poblado por renderProducts().
+        // ── Lista de Productos ──
+        // Antes se dibujaban TODAS las tarjetas (500+, cada una con foto) de
+        // una vez y en cada cambio de stock, y el buscador recorría todas las
+        // tarjetas en cada letra: la pestaña se ponía muy lenta. Ahora se
+        // filtra sobre los datos y solo se dibujan de a INV_PAGINA tarjetas;
+        // al bajar se cargan más solas (y queda un botón "Ver más").
+        const INV_PAGINA = 40;
+        const UMBRAL_BAJO = 2;
+        let invLimite = INV_PAGINA;
+        let invFiltrados = [];
+        let invObserver = null;
+        const escInv = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        function crearTarjetaProducto(id, d) {
+            const esc = escInv;
+            const stockTotal = obtenerStockTotalProducto(d);
+            const estadoStock = stockTotal <= 0 ? 'out' : (stockTotal <= UMBRAL_BAJO ? 'low' : 'ok');
+
+            const variaciones = (d.variaciones || []).slice().sort((x, y) => (parseInt(y.stock, 10) || 0) - (parseInt(x.stock, 10) || 0));
+            const conStock = variaciones.filter(v => (parseInt(v.stock, 10) || 0) > 0);
+            const agotadas = variaciones.length - conStock.length;
+            const MAX_CHIPS = 4;
+            const etiquetaVar = (v) => {
+                const talla = normalizeTalla(v.talla);
+                const color = normalizeColor(v.color);
+                return [color, talla && talla.toLowerCase() !== 'única' && talla.toLowerCase() !== 'unica' ? talla : ''].filter(Boolean).join(' ') || 'Única';
+            };
+            const chips = conStock.slice(0, MAX_CHIPS)
+                .map(v => `<span class="pf-var">${esc(etiquetaVar(v))}<b>${parseInt(v.stock, 10) || 0}</b></span>`).join('')
+                + (conStock.length > MAX_CHIPS ? `<span class="pf-var pf-var--more">+${conStock.length - MAX_CHIPS}</span>` : '')
+                + (agotadas ? `<span class="pf-var is-out">${agotadas} agotado${agotadas === 1 ? '' : 's'}</span>` : '');
+
+            const categoryName = (typeof categoriesMap !== 'undefined' && categoriesMap instanceof Map) ? categoriesMap.get(d.categoriaId) : '';
+            const hasPromo = d.promocion && d.promocion.activa;
+            const promoLabel = hasPromo ? (d.promocion.tipo === 'porcentaje' ? `−${d.promocion.descuento}%` : 'Promo') : '';
+            const img = d.imagenUrl
+                ? `<img src="${esc(urlMiniatura(d))}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-image'}))">`
+                : `<i class="bi bi-image"></i>`;
+
+            const card = document.createElement('article');
+            card.className = 'pf-card btn-edit-product' + (d.visible === false ? ' is-hidden' : '');
+            card.dataset.id = id;
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            card.setAttribute('aria-label', `Editar ${d.nombre || ''}`);
+            card.innerHTML = `
+                <div class="pf-thumb">${img}</div>
+                <div class="pf-body">
+                    <div class="pf-row">
+                        <h3 class="pf-name product-name">${esc(d.nombre || 'Sin nombre')}</h3>
+                        <span class="pf-price">${formatoMoneda.format(d.precioDetal || 0)}</span>
+                    </div>
+                    <div class="pf-meta">
+                        <span>${esc(d.codigo || id.substring(0, 6))}</span>
+                        ${categoryName ? `<span>${esc(categoryName)}</span>` : ''}
+                        ${d.precioMayor ? `<span>Mayor ${formatoMoneda.format(d.precioMayor)}</span>` : ''}
+                        ${d.proveedor ? `<span>${esc(d.proveedor)}</span>` : ''}
+                        ${d.visible === false ? '<span class="pf-hidden-tag"><i class="bi bi-eye-slash"></i> Oculto</span>' : ''}
+                    </div>
+                    <div class="pf-vars">
+                        ${stockTotal > 0
+                            ? `<span class="pf-stock pf-stock--${estadoStock}">${stockTotal} und</span>${chips}`
+                            : `<span class="pf-stock pf-stock--out">${variaciones.length ? 'Agotado' : 'Sin variaciones'}</span>`}
+                        ${hasPromo ? `<span class="pf-tag pf-tag--promo"><i class="bi bi-tag-fill"></i> ${esc(promoLabel)}</span>` : ''}
+                        ${d.bajoEncargo ? '<span class="pf-tag"><i class="bi bi-bag-heart"></i> Encargo</span>' : ''}
+                    </div>
+                </div>
+                <div class="pf-actions">
+                    <button type="button" class="pf-act btn-manage-promo${hasPromo ? ' is-on' : ''}" title="${hasPromo ? 'Editar promoción' : 'Agregar promoción'}" aria-label="Promoción"><i class="bi bi-tag${hasPromo ? '-fill' : ''}"></i></button>
+                    <button type="button" class="pf-act btn-toggle-encargo${d.bajoEncargo ? ' is-on' : ''}" title="${d.bajoEncargo ? 'Quitar de Bajo Encargo' : 'Agregar a Bajo Encargo'}" aria-label="Bajo encargo"><i class="bi bi-bag-heart${d.bajoEncargo ? '-fill' : ''}"></i></button>
+                    ${d.codigoBarras ? `<button type="button" class="pf-act btn-ver-barcode" data-product-id="${id}" title="Ver código de barras" aria-label="Código de barras"><i class="bi bi-upc"></i></button>` : ''}
+                    ${stockTotal > 0 ? `<button type="button" class="pf-act btn-copiar-disponibilidad" title="Copiar disponibilidad" aria-label="Copiar disponibilidad de ${esc(d.nombre || '')}"><i class="bi bi-copy"></i></button>` : ''}
+                    ${puedeVerHistorialStock() ? `<button type="button" class="pf-act btn-historial-stock" title="Historial de stock" aria-label="Historial de stock de ${esc(d.nombre || '')}"><i class="bi bi-clock-history"></i></button>` : ''}
+                    <button type="button" class="pf-act pf-act--del btn-delete-product" title="Eliminar" aria-label="Eliminar ${esc(d.nombre || '')}"><i class="bi bi-trash3"></i></button>
+                </div>`;
+            return card;
+        }
+
+        // Reconstruye la lista de Productos a partir de localProductsMap, ya
+        // poblado por renderProducts(): totales del encabezado + primera tanda.
         async function pintarTablaProductos() {
             if (!productListTableBody) return;
-            productListTableBody.innerHTML = '';
-            const emptyRow = document.getElementById('empty-inventory-row');
-
-            if (localProductsMap.size === 0) {
-                if (emptyRow) {
-                    emptyRow.innerHTML = '<i class="bi bi-box-seam"></i><strong>Aún no hay productos</strong><span>Crea el primero con el botón Nuevo.</span>';
-                    emptyRow.style.display = '';
-                    productListTableBody.appendChild(emptyRow);
-                }
-                productosTablaSucia = false;
-                return;
-            }
-            if (emptyRow) emptyRow.style.display = 'none';
-
-            // Tarjetas con el mismo diseño que Productos de Fábrica: foto,
-            // nombre + precio detal, referencia/categoría/proveedor y el stock
-            // por talla/color en chips. Toda la tarjeta abre la edición; los
-            // botones de la derecha son promo, encargo y eliminar.
-            const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            const UMBRAL_BAJO = 2;
             let unidadesTotales = 0;
             let bajoStockCount = 0;
-            const fragment = document.createDocumentFragment();
-            localProductsMap.forEach((d, id) => {
-                const stockTotal = obtenerStockTotalProducto(d);
-                unidadesTotales += stockTotal;
-                if (stockTotal <= UMBRAL_BAJO) bajoStockCount++;
-                const estadoStock = stockTotal <= 0 ? 'out' : (stockTotal <= UMBRAL_BAJO ? 'low' : 'ok');
-
-                const variaciones = (d.variaciones || []).slice().sort((x, y) => (parseInt(y.stock, 10) || 0) - (parseInt(x.stock, 10) || 0));
-                const conStock = variaciones.filter(v => (parseInt(v.stock, 10) || 0) > 0);
-                const agotadas = variaciones.length - conStock.length;
-                const MAX_CHIPS = 4;
-                const etiquetaVar = (v) => {
-                    const talla = normalizeTalla(v.talla);
-                    const color = normalizeColor(v.color);
-                    return [color, talla && talla.toLowerCase() !== 'única' && talla.toLowerCase() !== 'unica' ? talla : ''].filter(Boolean).join(' ') || 'Única';
-                };
-                const chips = conStock.slice(0, MAX_CHIPS)
-                    .map(v => `<span class="pf-var">${esc(etiquetaVar(v))}<b>${parseInt(v.stock, 10) || 0}</b></span>`).join('')
-                    + (conStock.length > MAX_CHIPS ? `<span class="pf-var pf-var--more">+${conStock.length - MAX_CHIPS}</span>` : '')
-                    + (agotadas ? `<span class="pf-var is-out">${agotadas} agotado${agotadas === 1 ? '' : 's'}</span>` : '');
-
-                const categoryName = (typeof categoriesMap !== 'undefined' && categoriesMap instanceof Map) ? categoriesMap.get(d.categoriaId) : '';
-                const hasPromo = d.promocion && d.promocion.activa;
-                const promoLabel = hasPromo ? (d.promocion.tipo === 'porcentaje' ? `−${d.promocion.descuento}%` : 'Promo') : '';
-                const img = d.imagenUrl
-                    ? `<img src="${esc(urlMiniatura(d))}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-image'}))">`
-                    : `<i class="bi bi-image"></i>`;
-
-                const card = document.createElement('article');
-                card.className = 'pf-card btn-edit-product' + (d.visible === false ? ' is-hidden' : '');
-                card.dataset.id = id;
-                card.setAttribute('role', 'button');
-                card.tabIndex = 0;
-                card.setAttribute('aria-label', `Editar ${d.nombre || ''}`);
-                card.innerHTML = `
-                    <div class="pf-thumb">${img}</div>
-                    <div class="pf-body">
-                        <div class="pf-row">
-                            <h3 class="pf-name product-name">${esc(d.nombre || 'Sin nombre')}</h3>
-                            <span class="pf-price">${formatoMoneda.format(d.precioDetal || 0)}</span>
-                        </div>
-                        <div class="pf-meta">
-                            <span>${esc(d.codigo || id.substring(0, 6))}</span>
-                            ${categoryName ? `<span>${esc(categoryName)}</span>` : ''}
-                            ${d.precioMayor ? `<span>Mayor ${formatoMoneda.format(d.precioMayor)}</span>` : ''}
-                            ${d.proveedor ? `<span>${esc(d.proveedor)}</span>` : ''}
-                            ${d.visible === false ? '<span class="pf-hidden-tag"><i class="bi bi-eye-slash"></i> Oculto</span>' : ''}
-                        </div>
-                        <div class="pf-vars">
-                            ${stockTotal > 0
-                                ? `<span class="pf-stock pf-stock--${estadoStock}">${stockTotal} und</span>${chips}`
-                                : `<span class="pf-stock pf-stock--out">${variaciones.length ? 'Agotado' : 'Sin variaciones'}</span>`}
-                            ${hasPromo ? `<span class="pf-tag pf-tag--promo"><i class="bi bi-tag-fill"></i> ${esc(promoLabel)}</span>` : ''}
-                            ${d.bajoEncargo ? '<span class="pf-tag"><i class="bi bi-bag-heart"></i> Encargo</span>' : ''}
-                        </div>
-                    </div>
-                    <div class="pf-actions">
-                        <button type="button" class="pf-act btn-manage-promo${hasPromo ? ' is-on' : ''}" title="${hasPromo ? 'Editar promoción' : 'Agregar promoción'}" aria-label="Promoción"><i class="bi bi-tag${hasPromo ? '-fill' : ''}"></i></button>
-                        <button type="button" class="pf-act btn-toggle-encargo${d.bajoEncargo ? ' is-on' : ''}" title="${d.bajoEncargo ? 'Quitar de Bajo Encargo' : 'Agregar a Bajo Encargo'}" aria-label="Bajo encargo"><i class="bi bi-bag-heart${d.bajoEncargo ? '-fill' : ''}"></i></button>
-                        ${d.codigoBarras ? `<button type="button" class="pf-act btn-ver-barcode" data-product-id="${id}" title="Ver código de barras" aria-label="Código de barras"><i class="bi bi-upc"></i></button>` : ''}
-                        ${stockTotal > 0 ? `<button type="button" class="pf-act btn-copiar-disponibilidad" title="Copiar disponibilidad" aria-label="Copiar disponibilidad de ${esc(d.nombre || '')}"><i class="bi bi-copy"></i></button>` : ''}
-                        ${puedeVerHistorialStock() ? `<button type="button" class="pf-act btn-historial-stock" title="Historial de stock" aria-label="Historial de stock de ${esc(d.nombre || '')}"><i class="bi bi-clock-history"></i></button>` : ''}
-                        <button type="button" class="pf-act pf-act--del btn-delete-product" title="Eliminar" aria-label="Eliminar ${esc(d.nombre || '')}"><i class="bi bi-trash3"></i></button>
-                    </div>`;
-                fragment.appendChild(card);
+            localProductsMap.forEach(d => {
+                const st = obtenerStockTotalProducto(d);
+                unidadesTotales += st;
+                if (st <= UMBRAL_BAJO) bajoStockCount++;
             });
-            productListTableBody.appendChild(fragment);
-            if (emptyRow) productListTableBody.appendChild(emptyRow);
-
             const resumenEl = document.getElementById('prod-resumen');
             if (resumenEl) resumenEl.textContent = `${localProductsMap.size} producto${localProductsMap.size === 1 ? '' : 's'} · ${unidadesTotales.toLocaleString('es-CO')} und`;
             const bajoCountEl = document.getElementById('prod-bajo-count');
             if (bajoCountEl) bajoCountEl.textContent = bajoStockCount ? bajoStockCount : '';
 
-            applyInventoryFilters();
+            // Conserva cuántas tarjetas había cargadas (un cambio de stock no
+            // devuelve la lista al principio).
+            pintarListaInventario({ conservarLimite: true });
             productosTablaSucia = false;
+        }
+
+        // Dibuja las primeras invLimite tarjetas de lo filtrado.
+        function pintarListaInventario({ conservarLimite = false } = {}) {
+            if (!productListTableBody) return;
+            if (!conservarLimite) invLimite = INV_PAGINA;
+            invFiltrados = productosInventarioFiltrados();
+            const emptyRow = document.getElementById('empty-inventory-row');
+            invObserver?.disconnect();
+            productListTableBody.innerHTML = '';
+
+            if (!invFiltrados.length) {
+                if (emptyRow) {
+                    emptyRow.innerHTML = localProductsMap.size
+                        ? '<i class="bi bi-search"></i><strong>Sin resultados</strong><span>Prueba con otro nombre o quita los filtros.</span>'
+                        : '<i class="bi bi-box-seam"></i><strong>Aún no hay productos</strong><span>Crea el primero con el botón Nuevo.</span>';
+                    emptyRow.style.display = '';
+                    productListTableBody.appendChild(emptyRow);
+                }
+                return;
+            }
+            if (emptyRow) { emptyRow.style.display = 'none'; productListTableBody.appendChild(emptyRow); }
+            agregarTandaInventario(0, Math.min(invLimite, invFiltrados.length));
+        }
+
+        function agregarTandaInventario(desde, hasta) {
+            productListTableBody.querySelector('.pf-more')?.remove();
+            const fragment = document.createDocumentFragment();
+            for (let i = desde; i < hasta; i++) {
+                const [id, d] = invFiltrados[i];
+                fragment.appendChild(crearTarjetaProducto(id, d));
+            }
+            productListTableBody.appendChild(fragment);
+            invLimite = hasta;
+            const quedan = invFiltrados.length - hasta;
+            if (quedan > 0) {
+                const mas = document.createElement('button');
+                mas.type = 'button';
+                mas.className = 'pf-more';
+                mas.innerHTML = `Ver más <span>(${quedan} restante${quedan === 1 ? '' : 's'})</span>`;
+                mas.addEventListener('click', (e) => { e.stopPropagation(); cargarMasInventario(); });
+                productListTableBody.appendChild(mas);
+                if ('IntersectionObserver' in window) {
+                    invObserver?.disconnect();
+                    invObserver = new IntersectionObserver((entradas) => {
+                        if (entradas.some(en => en.isIntersecting)) cargarMasInventario();
+                    }, { rootMargin: '600px 0px' });
+                    invObserver.observe(mas);
+                }
+            }
+        }
+        function cargarMasInventario() {
+            if (invLimite >= invFiltrados.length) return;
+            invObserver?.disconnect();
+            agregarTandaInventario(invLimite, Math.min(invLimite + INV_PAGINA, invFiltrados.length));
         }
 
         // Pintar la tabla (si quedó pendiente) cada vez que se entra a la
@@ -4134,60 +4185,42 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        function applyInventoryFilters() {
-            if (!inventoryBody) return;
-
-            const searchVal = searchInputInventory ? searchInputInventory.value.toLowerCase() : '';
+        // Productos que pasan la búsqueda (nombre, referencia o código de
+        // barras) y los filtros, en el orden del catálogo.
+        function productosInventarioFiltrados() {
+            const searchVal = (searchInputInventory ? searchInputInventory.value : '').trim().toLowerCase();
             const categoryVal = categorySelectInventory ? categorySelectInventory.value : '';
             const supplierVal = supplierSelectInventory ? supplierSelectInventory.value : '';
             const showLowStockOnly = lowStockCheckbox ? lowStockCheckbox.checked : false;
-
-            const allRows = inventoryBody.querySelectorAll('.pf-card[data-id]');
-            let hasVisibleRows = false;
-
-            allRows.forEach(row => {
-                const productId = row.dataset.id;
-                const product = localProductsMap.get(productId);
-                if (!product) {
-                    row.style.display = 'none';
-                    return;
+            const out = [];
+            localProductsMap.forEach((product, id) => {
+                if (searchVal) {
+                    const enNombre = String(product.nombre ?? '').toLowerCase().includes(searchVal);
+                    if (!enNombre
+                        && !String(product.codigo ?? '').toLowerCase().includes(searchVal)
+                        && !String(product.codigoBarras ?? '').trim().toLowerCase().includes(searchVal)) return;
                 }
-
-                const productName = String(product.nombre ?? '').toLowerCase();
-                const productCode = String(product.codigo ?? '').toLowerCase();
-                const categoryId = String(product.categoriaId ?? '');
-                const supplierName = String(product.proveedor ?? '').trim(); // Usar proveedor en vez de proveedorId
-
-                // Calcular stock total del producto
-                const stockTotal = obtenerStockTotalProducto(product);
-
-                const productBarcode = String(product.codigoBarras ?? '').trim().toLowerCase();
-                const matchesSearch = productName.includes(searchVal) || productCode.includes(searchVal) || (!!searchVal.trim() && productBarcode.includes(searchVal.trim()));
-                const matchesCategory = (categoryVal === '' || categoryId === categoryVal);
-                const matchesSupplier = (supplierVal === '' || supplierName === supplierVal);
-                // Filtro de pocas unidades (LÓGICA CORRECTA):
-                // Switch PRENDIDO (showLowStockOnly = true): muestra SOLO productos con stock <= 2
-                // Switch APAGADO (showLowStockOnly = false): muestra TODOS los productos
-                const matchesLowStock = showLowStockOnly ? (stockTotal <= 2) : true;
-
-                if (matchesSearch && matchesCategory && matchesSupplier && matchesLowStock) {
-                    row.style.display = '';
-                    hasVisibleRows = true;
-                } else {
-                    row.style.display = 'none';
-                }
+                if (categoryVal && String(product.categoriaId ?? '') !== categoryVal) return;
+                if (supplierVal && String(product.proveedor ?? '').trim() !== supplierVal) return;
+                // Switch "pocas unidades": solo productos con stock <= 2
+                if (showLowStockOnly && obtenerStockTotalProducto(product) > 2) return;
+                out.push([id, product]);
             });
-
-            const emptyRow = document.getElementById('empty-inventory-row');
-            if (emptyRow) {
-                if (!hasVisibleRows && allRows.length) {
-                    emptyRow.innerHTML = '<i class="bi bi-search"></i><strong>Sin resultados</strong><span>Prueba con otro nombre o quita los filtros.</span>';
-                }
-                emptyRow.style.display = hasVisibleRows ? 'none' : '';
-            }
+            return out;
         }
 
-        if (searchInputInventory) searchInputInventory.addEventListener('input', applyInventoryFilters);
+        function applyInventoryFilters() {
+            if (!inventoryBody) return;
+            pintarListaInventario();
+        }
+        // El buscador espera a que se deje de escribir un instante.
+        let invBusquedaTimer = null;
+        const applyInventoryFiltersPronto = () => {
+            clearTimeout(invBusquedaTimer);
+            invBusquedaTimer = setTimeout(applyInventoryFilters, 180);
+        };
+
+        if (searchInputInventory) searchInputInventory.addEventListener('input', applyInventoryFiltersPronto);
         if (categorySelectInventory) categorySelectInventory.addEventListener('change', applyInventoryFilters);
         if (supplierSelectInventory) supplierSelectInventory.addEventListener('change', applyInventoryFilters);
         if (lowStockCheckbox) lowStockCheckbox.addEventListener('change', applyInventoryFilters);

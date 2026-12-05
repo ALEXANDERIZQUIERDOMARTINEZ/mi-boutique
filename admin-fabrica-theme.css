@@ -5443,3 +5443,22 @@ body.fab-page.dark-mode #ventas .pos-head-btn--danger:hover,
 body.fab-page.dark-mode #ventas .pos-head-btn--danger.is-armed,
 body.fab-page.dark-mode #ventas .pos-line-remove:hover,
 body.fab-page.dark-mode #ventas .pos-hold-del:hover { background: rgba(198,40,40,.18); }
+
+/* Productos (Boutique): se dibujan por tandas; al final, "Ver más" (y se
+   cargan solas al acercarse). content-visibility evita pintar las tarjetas
+   que no se ven. */
+.fab-page #productos .pf-card { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.fab-page #productos .pf-more {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  margin-top: 0.25rem;
+  border: 1.5px dashed var(--border-brand, #eab5d4);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--brand-600);
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.fab-page #productos .pf-more span { font-weight: 500; color: var(--text-secondary); }
+.fab-page #productos .pf-more:hover { background: var(--brand-50); }
