@@ -10,7 +10,7 @@ import { urlMiniatura } from "../../core/miniaturas.js?v=1";
 import { getColorHex } from "../../../color-utils.js?v=2";
 
 export function init(ctx) {
-    const { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance } = ctx;
+    const { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance } = ctx;
 
     // ========================================================================
     // --- LÓGICA VENTAS (CRUD v.01 con Stock) ---
@@ -2474,8 +2474,8 @@ export function init(ctx) {
         // Precio unitario de un producto según el tipo de venta actual
         function obtenerPrecioUnitarioEditSale(producto, tipoVenta) {
             if (!producto) return 0;
-            if (tipoVenta === 'mayorista') return parseFloat(producto.precioMayor || producto.precioDetal) || 0;
-            return parseFloat(producto.precioDetal) || 0;
+            if (tipoVenta === 'mayorista') return parseFloat(producto.precioMayor) || precioDetalEfectivo(producto);
+            return precioDetalEfectivo(producto);
         }
 
         // Igual que recalcularPreciosMayoristas() pero sobre editSaleItemsState: recalcula
@@ -3114,9 +3114,9 @@ export function init(ctx) {
                     let nuevoPrecio;
                     if (nuevoTipo === 'mayorista') {
                         nuevoPrecio = product.precioMayor || 0;
-                        if (nuevoPrecio === 0) nuevoPrecio = product.precioDetal || 0;
+                        if (nuevoPrecio === 0) nuevoPrecio = precioDetalEfectivo(product);
                     } else {
-                        nuevoPrecio = product.precioDetal || 0;
+                        nuevoPrecio = precioDetalEfectivo(product);
                     }
                     if (nuevoPrecio !== item.precio) {
                         item.precio = nuevoPrecio;

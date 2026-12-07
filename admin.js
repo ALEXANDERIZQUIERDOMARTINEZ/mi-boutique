@@ -504,6 +504,20 @@ function asegurarVentasPorProducto() {
 // --- Helper: Format Currency ---
 const formatoMoneda = new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',minimumFractionDigits:0,maximumFractionDigits:0});
 
+// Precio al detal que realmente se cobra: si la prenda tiene una promoción
+// individual activa (porcentaje o precio fijo) devuelve el precio con
+// descuento, igual que en la tienda; si no, el precioDetal normal.
+function precioDetalEfectivo(d) {
+    const precio = parseFloat(d?.precioDetal) || 0;
+    const promo = d?.promocion;
+    if (!promo?.activa || precio <= 0) return precio;
+    const conDescuento = promo.tipo === 'porcentaje'
+        ? precio * (1 - (parseFloat(promo.descuento) || 0) / 100)
+        : (parseFloat(promo.precioFijo) || 0);
+    return conDescuento > 0 && conDescuento < precio ? Math.round(conDescuento) : precio;
+}
+window.precioDetalEfectivo = precioDetalEfectivo;
+
 // --- Helper: Formatear números con puntos (separadores de miles colombianos) ---
 function formatearNumeroConPuntos(valor) {
     // Eliminar todo excepto números
@@ -2339,7 +2353,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return `<li class="list-group-item list-group-item-action product-search-item${agotado ? ' disabled' : ''}"${agotado ? ' style="opacity:0.5;cursor:not-allowed"' : ''}
                 data-product-id="${escBusqueda(id)}" data-product-name="${escBusqueda(String(d.nombre ?? '').toLowerCase())}"
                 data-product-code="${escBusqueda(String(d.codigo ?? '').toLowerCase())}" data-product-barcode="${escBusqueda(String(d.codigoBarras ?? '').trim().toLowerCase())}" data-categoria="${escBusqueda(d.categoriaId || '')}"
-                data-stock="${stockTotal}" data-visible="${d.visible ? 'true' : 'false'}" data-precio-original="${d.precioDetal || 0}"
+                data-stock="${stockTotal}" data-visible="${d.visible ? 'true' : 'false'}" data-precio-original="${precioDetalEfectivo(d)}"
                 data-total-sales="${window.productSalesCount.get(id) || 0}">
                 <div class="pm-product-item">
                     <img src="${escBusqueda(urlMiniatura(d) || IMG_DEFECTO_BUSQUEDA)}" alt="${escBusqueda(d.nombre)}" class="product-search-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${IMG_DEFECTO_BUSQUEDA}'">
@@ -2350,7 +2364,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             ${d.codigo ? `<span class="pm-product-code"># ${escBusqueda(d.codigo)}</span>` : ''}
                         </div>
                         <div class="pm-product-footer">
-                            <div class="price-info" data-precio-detal="${d.precioDetal || 0}" data-precio-mayor="${d.precioMayor || 0}">${formatoMoneda.format(d.precioDetal || 0)}</div>
+                            <div class="price-info" data-precio-detal="${precioDetalEfectivo(d)}" data-precio-mayor="${d.precioMayor || 0}">${formatoMoneda.format(precioDetalEfectivo(d))}</div>
+                            ${precioDetalEfectivo(d) < (d.precioDetal || 0) ? `<div class="text-muted text-decoration-line-through" style="font-size:0.72rem;">${formatoMoneda.format(d.precioDetal)}</div>` : ''}
                             ${d.precioMayor ? `<div class="pm-price-mayor text-muted" style="font-size:0.72rem;">Mayor: ${formatoMoneda.format(d.precioMayor)}</div>` : ''}
                             <div class="stock-info">Stock: ${stockTotal}</div>
                         </div>
@@ -2442,13 +2457,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!porColor.size) return '';
 
             const precio = d.precioDetal || 0;
-            let precioTexto = formatoMoneda.format(precio);
-            if (d.promocion?.activa) {
-                const promo = d.promocion.tipo === 'porcentaje'
-                    ? precio * (1 - (parseFloat(d.promocion.descuento) || 0) / 100)
-                    : (parseFloat(d.promocion.precioFijo) || 0);
-                if (promo > 0 && promo < precio) precioTexto = `~${formatoMoneda.format(precio)}~ ${formatoMoneda.format(promo)}`;
-            }
+            const promo = precioDetalEfectivo(d);
+            const precioTexto = promo < precio
+                ? `~${formatoMoneda.format(precio)}~ ${formatoMoneda.format(promo)}`
+                : formatoMoneda.format(precio);
             const lineas = [...porColor].map(([color, tallas]) =>
                 `   • ${color}${tallas.length ? `: ${tallas.join(', ')}` : ''}`);
             return `🛍️ *${d.nombre || 'Producto'}* — ${precioTexto}\nDisponible:\n${lineas.join('\n')}`;
@@ -2610,7 +2622,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pf-body">
                     <div class="pf-row">
                         <h3 class="pf-name product-name">${esc(d.nombre || 'Sin nombre')}</h3>
-                        <span class="pf-price">${formatoMoneda.format(d.precioDetal || 0)}</span>
+                        <span class="pf-price">${precioDetalEfectivo(d) < (d.precioDetal || 0)
+                            ? `<s style="font-weight:400;opacity:.55;font-size:.8em;margin-right:4px">${formatoMoneda.format(d.precioDetal)}</s><span style="color:#c62828">${formatoMoneda.format(precioDetalEfectivo(d))}</span>`
+                            : formatoMoneda.format(d.precioDetal || 0)}</span>
                     </div>
                     <div class="pf-meta">
                         <span>${esc(d.codigo || id.substring(0, 6))}</span>
@@ -3860,7 +3874,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const tipoVenta = tipoVentaSelect ? tipoVentaSelect.value : 'detal';
 
             // Aplicar precio según el tipo de venta
-            let precioAplicar = product.precioDetal || 0;
+            let precioAplicar = precioDetalEfectivo(product);
             if (tipoVenta === 'mayorista') {
                 if (!esProveedorBoutique(product)) {
                     showToast(`"${product.nombre}" no es de Mishelles Boutique: solo se puede vender al detal`, "error");
@@ -3869,7 +3883,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 precioAplicar = product.precioMayor || 0;
                 if (precioAplicar === 0) {
                     showToast("Advertencia: Este producto no tiene precio mayorista configurado", "warning");
-                    precioAplicar = product.precioDetal || 0;
+                    precioAplicar = precioDetalEfectivo(product);
                 }
             }
 
@@ -4414,7 +4428,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ventas → src/admin/secciones/ventas.js. window.asegurarModuloVentas()
     // lo carga desde otras partes que necesitan el carrito (pedidos web,
     // modal de variaciones, factura tras un abono) antes de entrar a Ventas.
-    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=11'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
+    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=12'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
     // Apartados → src/admin/secciones/apartados.js
     cargarSeccionDiferida('#apartados', () => import('./src/admin/secciones/apartados.js?v=5'), { abonoApartadoModalInstance, actualizarStock, apartadosCollection, db, eliminarFormatoNumero, formatoMoneda, localProductsMap, openWhatsApp, showToast, verApartadoModalInstance });
     // Finanzas (versión anterior: ingresos/gastos y cierre de caja) →
@@ -4527,14 +4541,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const visibles = filtrados.slice(0, limite);
             gridEl.innerHTML = visibles.map(({ id, p, stock }) => {
-                const precio = mayorista && p.precioMayor ? p.precioMayor : (p.precioDetal || 0);
+                const precio = mayorista && p.precioMayor ? p.precioMayor : precioDetalEfectivo(p);
+                const tachado = !mayorista && precio < (p.precioDetal || 0)
+                    ? ` <s style="font-weight:400;opacity:.55;font-size:.8em">${formatoMoneda.format(p.precioDetal)}</s>` : '';
                 const img = p.imagenUrl
                     ? `<img src="${esc(urlMiniatura(p))}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-image'}))">`
                     : '<i class="bi bi-image"></i>';
                 return `<button type="button" class="pos-tile" data-id="${id}" title="${esc(p.nombre)}">
                     <span class="pos-tile-img">${img}<span class="pos-tile-stock${stock <= 2 ? ' is-low' : ''}">${stock}</span></span>
                     <span class="pos-tile-name">${esc(p.nombre || 'Sin nombre')}</span>
-                    <span class="pos-tile-price">${formatoMoneda.format(precio)}</span>
+                    <span class="pos-tile-price"${tachado ? ' style="color:#c62828"' : ''}>${formatoMoneda.format(precio)}${tachado}</span>
                 </button>`;
             }).join('') + (filtrados.length > visibles.length
                 ? `<button type="button" class="pos-more" id="pos-more">Ver más (${filtrados.length - visibles.length})</button>` : '');
