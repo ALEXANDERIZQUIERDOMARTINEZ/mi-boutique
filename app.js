@@ -222,6 +222,53 @@ function showToast(message, type = 'success') {
     }
 }
 
+// /api/catalogo manda las fechas de Firestore como { __ts: ms }: se vuelven
+// objetos con la misma forma que un Timestamp (seconds, toMillis, toDate)
+// para que el resto de la tienda no note la diferencia.
+function revivirFechas(v) {
+    if (Array.isArray(v)) return v.map(revivirFechas);
+    if (v && typeof v === 'object') {
+        if (typeof v.__ts === 'number' && Object.keys(v).length === 1) {
+            const ms = v.__ts;
+            return {
+                seconds: Math.floor(ms / 1000),
+                nanoseconds: (ms % 1000) * 1e6,
+                toMillis: () => ms,
+                toDate: () => new Date(ms)
+            };
+        }
+        const out = {};
+        for (const k in v) out[k] = revivirFechas(v[k]);
+        return out;
+    }
+    return v;
+}
+
+// El catálogo en caché puede tener unos minutos de atraso en el stock: antes
+// de pagar se leen de Firestore solo las prendas del carrito (una lectura por
+// prenda distinta) y se actualizan en memoria.
+async function refrescarProductosDelCarrito() {
+    const ids = [...new Set(cart.map(item => item.id).filter(Boolean))];
+    if (!ids.length) return;
+    const resultados = await Promise.all(ids.map(id =>
+        getDoc(doc(db, 'productos', id)).catch(e => { console.warn('No se pudo refrescar', id, e); return undefined; })
+    ));
+    resultados.forEach((snap, i) => {
+        if (snap === undefined) return; // error de red: se queda la copia que había
+        const id = ids[i];
+        const product = snap.exists() ? { ...snap.data(), id } : null;
+        const idx = allProducts.findIndex(p => p.id === id);
+        if (product && product.visible !== false) {
+            productsMap.set(id, product);
+            if (idx >= 0) allProducts[idx] = product; else allProducts.push(product);
+        } else {
+            productsMap.delete(id);
+            if (idx >= 0) allProducts.splice(idx, 1);
+        }
+    });
+    renderCart();
+}
+
 // ✅ CARGAR PROMOCIONES GLOBALES (Black Friday, etc.)
 function loadGlobalPromotions() {
     const q = query(promocionesGlobalesCollection, where('activa', '==', true));
@@ -2078,15 +2125,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // ✅ Cargar categorías sin índice (ordenar en memoria)
-    onSnapshot(categoriesCollection, (snapshot) => {
+    // ✅ Categorías (ordenadas en memoria). Vienen del catálogo en caché
+    // (/api/catalogo) o, si falla, de Firestore directo — ver cargarCatalogo.
+    function procesarCategorias(categories) {
         categoriesMap.clear();
-
-        // Ordenar categorías alfabéticamente en memoria
-        const categories = [];
-        snapshot.forEach(doc => {
-            categories.push({ id: doc.id, ...doc.data() });
-        });
 
         categories.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
 
@@ -2099,9 +2141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCategoryDropdown();
 
         console.log(`✅ ${categories.length} categorías cargadas correctamente`);
-    }, (error) => {
-        console.error("❌ Error al cargar categorías:", error);
-    });
+    }
 
     // Activa un filtro del menú (también lo usan las sugerencias del buscador).
     function setActiveFilter(filterValue) {
@@ -2149,17 +2189,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }, 12000);
 
-    onSnapshot(productsCollection, (snapshot) => {
+    function procesarProductos(productos) {
         productsFirstLoadDone = true;
         allProducts = [];
         productsMap.clear();
 
-        snapshot.forEach(doc => {
-            const product = { ...doc.data(), id: doc.id };
+        productos.forEach(product => {
             // Cargar productos visibles (visible !== false, incluye undefined)
             if (product.visible !== false) {
                 allProducts.push(product);
-                productsMap.set(doc.id, product);
+                productsMap.set(product.id, product);
             }
         });
 
@@ -2181,14 +2220,48 @@ document.addEventListener('DOMContentLoaded', () => {
         applyFiltersAndRender();
         recalculateWholesaleTierPricing(); // productos ya disponibles: recalcular precios por volumen
         renderCart(); // re-validate cart stock when products change
-    }, (error) => {
+    }
+
+    function errorProductos(error) {
         productsFirstLoadDone = true;
         console.error("❌ Error al cargar productos:", error);
         const container = document.getElementById('products-container');
         if (container) {
             container.innerHTML = '<div class="col-12 text-center text-danger p-4"><p>Error al cargar productos. Por favor recarga la página.</p></div>';
         }
-    });
+    }
+
+    // Catálogo: primero la copia en caché del CDN (/api/catalogo), que NO
+    // gasta lecturas de Firestore por visita. Antes cada visita leía TODA la
+    // colección de productos en tiempo real y con eso se agotaba la cuota
+    // diaria gratuita de Firebase (y la caja dejaba de poder vender). Si el
+    // endpoint no responde (p. ej. abriendo el HTML en local), se usa
+    // Firestore en tiempo real como antes. El stock de las prendas del
+    // carrito se vuelve a leer de Firestore antes de pagar
+    // (refrescarProductosDelCarrito).
+    async function cargarCatalogo() {
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 8000);
+            const resp = await fetch('/api/catalogo', { signal: ctrl.signal });
+            clearTimeout(timer);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (!Array.isArray(data.productos) || !Array.isArray(data.categorias)) throw new Error('respuesta inválida');
+            procesarCategorias(data.categorias.map(revivirFechas));
+            procesarProductos(data.productos.map(revivirFechas));
+            return;
+        } catch (e) {
+            console.warn('Catálogo en caché no disponible, usando Firestore directo:', e);
+        }
+        onSnapshot(categoriesCollection,
+            (snapshot) => procesarCategorias(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))),
+            (error) => console.error("❌ Error al cargar categorías:", error));
+        onSnapshot(productsCollection,
+            (snapshot) => procesarProductos(snapshot.docs.map(d => ({ ...d.data(), id: d.id }))),
+            errorProductos);
+    }
+    cargarCatalogo();
 
     // ✅ EVENT LISTENERS PARA FILTROS
 
@@ -2881,8 +2954,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const CO_TOTAL_STEPS = 3;
     const coStepLabels = ['Datos personales', 'Datos de envío', 'Pago y resumen'];
 
-    function openCheckout() {
-        // Verificar stock antes de abrir
+    async function openCheckout() {
+        // Verificar stock antes de abrir (con el stock real de Firestore)
+        await refrescarProductosDelCarrito();
         const hayProblemas = cart.some(item => {
             const product = productsMap.get(item.id);
             if (!product) return true;
@@ -3282,6 +3356,9 @@ document.addEventListener('DOMContentLoaded', () => {
         analytics.trackBeginCheckout(cart, total);
 
         // 🔍 VALIDACIÓN DE STOCK ANTES DE PROCESAR LA VENTA
+        // (productsMap ya trae el stock real del carrito: openCheckout lo
+        // refresca de Firestore; aquí no se espera nada para no bloquear la
+        // ventana de WhatsApp que se abre más abajo)
         const productosAgotados = [];
         const productosSinStockSuficiente = [];
 
