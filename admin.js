@@ -1023,11 +1023,8 @@ async function actualizarStock(itemsVendido, accion = 'restar', { validarStock =
             if (error.esDeNegocio) throw error;
             const sinRed = error.code === 'unavailable' || !navigator.onLine;
             const sinPermiso = error.code === 'permission-denied';
-            const sinCuota = error.code === 'resource-exhausted';
             console.error('Operación de stock rechazada:', error);
-            throw new Error(sinCuota
-                ? 'Se agotó el límite diario gratuito de la base de datos (Firebase), así que la operación NO se registró. Anótala a mano: el límite se renueva a las 3:00 a. m. (hora Colombia), o el administrador puede activar el plan de pago (Blaze) en la consola de Firebase para que no vuelva a pasar.'
-                : sinRed
+            throw new Error(sinRed
                 ? 'Sin conexión con la base de datos: no se pudo descontar el stock, así que la operación NO se registró. Inténtalo de nuevo.'
                 : sinPermiso
                     ? `La base de datos no permitió guardar esta operación con tu usuario, así que NO se registró. ${diagnosticarPermisoStock(deltas, nombres)}`
