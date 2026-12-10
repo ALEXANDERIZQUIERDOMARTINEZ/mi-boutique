@@ -95,6 +95,30 @@
     background: var(--color-fondo-secundario);
     color: var(--color-texto);
   }
+  /* Botón del menú: destellos rosados para que el cliente lo note.
+     Ráfaga de flashes cada ~2,4 s; se apaga cuando abre el menú. */
+  #btn-open-tienda-sidebar.menu-flash {
+    animation: menuFlashRosa 2.4s ease-in-out infinite;
+  }
+  @keyframes menuFlashRosa {
+    0%, 8%, 16%, 24%, 32%, 100% {
+      background: transparent;
+      color: var(--color-texto);
+      box-shadow: 0 0 0 0 rgba(255, 64, 160, 0);
+    }
+    4%, 12%, 20%, 28% {
+      background: #ff4fa3;
+      color: #fff;
+      box-shadow: 0 0 14px 4px rgba(255, 79, 163, 0.75);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #btn-open-tienda-sidebar.menu-flash {
+      animation: none;
+      background: #ff4fa3;
+      color: #fff;
+    }
+  }
   .tienda-topbar-bag {
     justify-self: end;
     font-size: 1.2rem;
@@ -673,7 +697,7 @@
 <header class="site-header tienda-topbar">
   <div class="tienda-topbar-inner">
     <div class="tienda-topbar-row">
-      <button type="button" class="tienda-topbar-icon-btn" id="btn-open-tienda-sidebar" aria-label="Abrir menú">
+      <button type="button" class="tienda-topbar-icon-btn menu-flash" id="btn-open-tienda-sidebar" aria-label="Abrir menú">
         <i class="bi bi-list"></i>
       </button>
       <a href="index.html" class="tienda-wordmark" aria-label="Mishell'es Boutique">
