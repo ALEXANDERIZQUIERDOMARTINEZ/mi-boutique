@@ -1968,8 +1968,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const tiendaSidebarEl = document.getElementById('tienda-sidebar');
     const tiendaSidebarBackdropEl = document.getElementById('tienda-sidebar-backdrop');
     function openTiendaSidebar() {
-        // Ya encontró el menú: se dejan de hacer los destellos rosados
-        document.getElementById('btn-open-tienda-sidebar')?.classList.remove('menu-flash');
+        // Ya encontró el menú: se quita la flecha rosada que lo señala
+        document.getElementById('menu-arrow-hint')?.remove();
         tiendaSidebarEl?.classList.add('is-open');
         tiendaSidebarBackdropEl?.classList.add('is-open');
     }
