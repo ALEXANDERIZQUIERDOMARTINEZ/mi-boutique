@@ -532,7 +532,7 @@ async function handleDeleteUsuario() {
         // Esto debería hacerse desde el backend con Admin SDK
 
         bootstrap.Modal.getInstance(document.getElementById('deleteUsuarioModal')).hide();
-        showToast('Usuario eliminado exitosamente', 'success');
+        showToast('Usuario eliminado exitosamente', 'success'); window.sonidos?.eliminar();
 
         registrarAuditoria({
             accion: 'eliminar',

@@ -856,7 +856,7 @@ export function init(ctx) {
 
             try {
                 await deleteDoc(doc(db, 'movimientosFinancieros', movementId));
-                showToast('Movimiento eliminado correctamente', 'success');
+                showToast('Movimiento eliminado correctamente', 'success'); window.sonidos?.eliminar();
             } catch (error) {
                 console.error('Error deleting movement:', error);
                 showToast(`Error al eliminar: ${error.message}`, 'error');

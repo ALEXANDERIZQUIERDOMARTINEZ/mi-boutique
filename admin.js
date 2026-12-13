@@ -1216,6 +1216,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     await deleteDoc(productDocRef);
                     showToast("Producto e imagen eliminados!");
+                    window.sonidos?.eliminar();
 
                     registrarAuditoria({
                         accion: 'eliminar',
@@ -1236,6 +1237,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     await deleteDoc(doc(db, collectionToDelete, idToDelete));
                     showToast("Elemento eliminado!");
+                    window.sonidos?.eliminar();
 
                     registrarAuditoria({
                         accion: 'eliminar',
@@ -4428,7 +4430,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ventas → src/admin/secciones/ventas.js. window.asegurarModuloVentas()
     // lo carga desde otras partes que necesitan el carrito (pedidos web,
     // modal de variaciones, factura tras un abono) antes de entrar a Ventas.
-    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=12'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
+    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=13'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
     // Apartados → src/admin/secciones/apartados.js
     cargarSeccionDiferida('#apartados', () => import('./src/admin/secciones/apartados.js?v=5'), { abonoApartadoModalInstance, actualizarStock, apartadosCollection, db, eliminarFormatoNumero, formatoMoneda, localProductsMap, openWhatsApp, showToast, verApartadoModalInstance });
     // Finanzas (versión anterior: ingresos/gastos y cierre de caja) →
@@ -4437,7 +4439,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // y escuchaba todos los movimientos financieros al entrar a Finanzas.
     // Solo se carga si vuelve a aparecer alguno de sus elementos.
     if (['form-cierre-caja', 'form-add-income', 'form-add-expense', 'closing-today-view', 'lista-historial-cierres'].some(id => document.getElementById(id))) {
-        cargarSeccionDiferida(null, () => import('./src/admin/secciones/finanzas-caja.js?v=2'), { alEntrarSeccion, closingsCollection, db, eliminarFormatoNumero, financesCollection, formatoMoneda, openWhatsApp, salesCollection, showToast });
+        cargarSeccionDiferida(null, () => import('./src/admin/secciones/finanzas-caja.js?v=3'), { alEntrarSeccion, closingsCollection, db, eliminarFormatoNumero, financesCollection, formatoMoneda, openWhatsApp, salesCollection, showToast });
     }
 
     // ========================================================================
@@ -6172,7 +6174,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // #form-reporte en admin.html hoy, así que no se descarga).
     if (document.getElementById('form-reporte')) cargarSeccionDiferida(null, () => import('./src/admin/secciones/reportes.js?v=2'));
     // Finanzas v2 — utilidad real por producto y movimientos de Boutique → src/admin/secciones/finanzas-utilidad.js
-    cargarSeccionDiferida('#finanzas', () => import('./src/admin/secciones/finanzas-utilidad.js?v=2'));
+    cargarSeccionDiferida('#finanzas', () => import('./src/admin/secciones/finanzas-utilidad.js?v=3'));
     // Historial de entregas por repartidor → src/admin/secciones/historial-repartidores.js
     cargarSeccionDiferida('#repartidores', () => import('./src/admin/secciones/historial-repartidores.js?v=2'));
     // Backup / exportación a Excel → src/admin/secciones/backup.js
@@ -6297,6 +6299,7 @@ window.eliminarPromocionGlobal = async function(promoId, promoNombre) {
     try {
         await deleteDoc(doc(db, 'promocionesGlobales', promoId));
         showToast('Promoción eliminada exitosamente', 'success');
+        window.sonidos?.eliminar();
     } catch (error) {
         console.error('Error al eliminar promoción:', error);
         showToast('Error al eliminar la promoción', 'error');
@@ -6769,11 +6772,11 @@ document.addEventListener('click', (e) => {
     // inventario_fabrica_gestionar (auth.js → MODULOS_PERMISOS).
     // ════════════════════════════════════════════════════════════════════
     // Fábrica — gastos vs. ingresos → src/admin/secciones/fabrica.js
-    cargarSeccionDiferida('#fabrica', () => import('./src/admin/secciones/fabrica.js?v=2'));
+    cargarSeccionDiferida('#fabrica', () => import('./src/admin/secciones/fabrica.js?v=3'));
     // Inventario Fábrica — hilazas, hilos y telas → src/admin/secciones/inventario-fabrica.js
-    cargarSeccionDiferida('#inventario-fabrica', () => import('./src/admin/secciones/inventario-fabrica.js?v=2'));
+    cargarSeccionDiferida('#inventario-fabrica', () => import('./src/admin/secciones/inventario-fabrica.js?v=3'));
     // Productos Fábrica → src/admin/secciones/productos-fabrica.js
-    cargarSeccionDiferida('#productos-fabrica', () => import('./src/admin/secciones/productos-fabrica.js?v=3'));
+    cargarSeccionDiferida('#productos-fabrica', () => import('./src/admin/secciones/productos-fabrica.js?v=4'));
     // Cargue masivo Fábrica → src/admin/secciones/cargue-masivo-fabrica.js
     cargarSeccionDiferida('#cargue-masivo-fabrica', () => import('./src/admin/secciones/cargue-masivo-fabrica.js?v=3'));
 

@@ -245,7 +245,7 @@ export function init(ctx) {
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'productosFabrica', idPendienteEliminar));
-                showToast('Producto eliminado', 'success');
+                showToast('Producto eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('prodFabDeleteModal').hide();
                 idPendienteEliminar = null;
                 cargarProductos();

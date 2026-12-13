@@ -603,7 +603,7 @@ export function init(ctx) {
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'movimientosBoutique', idPendienteEliminar));
-                showToast('Movimiento eliminado', 'success');
+                showToast('Movimiento eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('boutiqueDeleteModal').hide();
                 idPendienteEliminar = null;
                 calcularFinanzas(ultimoRango.desde, ultimoRango.hasta, ultimoRango.label);
