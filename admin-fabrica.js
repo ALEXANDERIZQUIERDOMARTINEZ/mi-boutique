@@ -2761,6 +2761,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             pedidoWebEnVenta = null;
 
             showToast('Venta registrada', 'success');
+            window.sonidos?.venta();
             recalcularMasVendidasFabrica();
 
             // Pregunta si se quiere facturar ya mismo (ventaData se conserva
@@ -3646,7 +3647,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'categorias', idPendienteEliminar));
-                showToast('Categoría eliminada', 'success');
+                showToast('Categoría eliminada', 'success'); window.sonidos?.eliminar();
                 getModal('catfabDeleteModal').hide();
                 idPendienteEliminar = null;
             } catch (error) {
@@ -4425,7 +4426,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'clientes', idPendienteEliminar));
-                showToast('Cliente eliminado', 'success');
+                showToast('Cliente eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('clifabDeleteModal').hide();
                 idPendienteEliminar = null;
                 cargarClientes();
@@ -5262,7 +5263,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'productosFabrica', idPendienteEliminar));
-                showToast('Producto eliminado', 'success');
+                showToast('Producto eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('prodFabDeleteModal').hide();
                 idPendienteEliminar = null;
                 // La tabla se actualiza sola vía el listener en tiempo real.
@@ -6177,7 +6178,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'movimientosFabrica', idPendienteEliminar));
-                showToast('Movimiento eliminado', 'success');
+                showToast('Movimiento eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('fabricaDeleteModal').hide();
                 idPendienteEliminar = null;
                 calcularFabrica(ultimoRango.desde, ultimoRango.hasta, ultimoRango.label);

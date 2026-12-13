@@ -93,7 +93,7 @@ export function init(ctx) {
             window.calcularTotalVentaGeneral();
          }
 
-         function quitarItemDelCarrito(index) { window.ventaItems.splice(index, 1); recalcularPreciosMayoristas(); renderCarrito(); window.calcularTotalVentaGeneral(); }
+         function quitarItemDelCarrito(index) { window.ventaItems.splice(index, 1); window.sonidos?.quitar(); recalcularPreciosMayoristas(); renderCarrito(); window.calcularTotalVentaGeneral(); }
          
          // Línea del ticket: foto, nombre, color/talla y precio unitario;
          // a la derecha el total de la línea y debajo − cantidad + y quitar.
@@ -236,7 +236,7 @@ export function init(ctx) {
              recalcularPreciosMayoristas();
              renderCarrito();
              window.calcularTotalVentaGeneral();
-             showToast('Ticket vaciado', 'info');
+             showToast('Ticket vaciado', 'info'); window.sonidos?.eliminar();
          });
 
          // ── Ventas en espera: guardan el ticket en este computador para
@@ -1018,6 +1018,7 @@ export function init(ctx) {
                 // ✅ PASO 3: Si es apartado, crear documento apartado (las ventas
                 // nuevas ya lo crearon dentro de la transacción de la venta)
                 if (apartadoCreadoEnTransaccion) {
+                    window.sonidos?.venta();
                     showToast(`Apartado creado! Saldo: ${formatoMoneda.format(apartadoCreadoEnTransaccion.saldoPendiente)}. Vence: ${apartadoCreadoEnTransaccion.fechaVencimiento.toLocaleDateString('es-CO')}`, 'success');
                 } else if (ventaData.tipoVenta === 'apartado') {
                     const abonoInicial = ventaData.totalVenta; // Ahora totalVenta = abono inicial
@@ -1069,7 +1070,8 @@ export function init(ctx) {
                     try {
                         const apartadoRef = await addDoc(apartadosCollection, apartadoData);
                         console.log("✅ Apartado creado exitosamente con ID:", apartadoRef.id);
-                        showToast(`Apartado creado! Saldo: ${formatoMoneda.format(saldoPendiente)}. Vence: ${fechaVencimiento.toLocaleDateString('es-CO')}`, 'success');
+                        window.sonidos?.venta();
+                    showToast(`Apartado creado! Saldo: ${formatoMoneda.format(saldoPendiente)}. Vence: ${fechaVencimiento.toLocaleDateString('es-CO')}`, 'success');
                     } catch (apErr) {
                         console.error("❌ Error crítico al crear apartado:", apErr);
                         showToast("Error al crear apartado. La venta fue registrada pero el apartado falló.", 'error');
@@ -1078,6 +1080,7 @@ export function init(ctx) {
                     // Mostrar mensaje según si fue edición o creación
                     const mensaje = isEditMode ? "Venta actualizada exitosamente!" : "Venta registrada exitosamente!";
                     showToast(mensaje, 'success');
+                    window.sonidos?.venta();
                 }
 
 
@@ -1455,6 +1458,7 @@ export function init(ctx) {
                 });
 
                 showToast('Venta anulada y stock repuesto.', 'info');
+                window.sonidos?.anular();
 
                 registrarAuditoria({
                     accion: 'anular',

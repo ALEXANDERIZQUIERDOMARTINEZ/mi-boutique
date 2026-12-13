@@ -564,7 +564,7 @@ export function init(ctx) {
             if (!idPendienteEliminar) return;
             try {
                 await deleteDoc(doc(db, 'movimientosFabrica', idPendienteEliminar));
-                showToast('Movimiento eliminado', 'success');
+                showToast('Movimiento eliminado', 'success'); window.sonidos?.eliminar();
                 getModal('fabricaDeleteModal').hide();
                 idPendienteEliminar = null;
                 calcularFabrica(ultimoRango.desde, ultimoRango.hasta, ultimoRango.label);
