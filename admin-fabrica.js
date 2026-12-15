@@ -3144,7 +3144,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             const subtotal = subtotalDe(precios);
             const total = leerPesos(totalInput.value);
             const recibido = leerPesos(recibidoInput.value);
-            if (total <= 0) { showToast('El total debe ser mayor a 0', 'warning'); return; }
+            if (total < 0) { showToast('El total no puede ser negativo', 'warning'); return; }
             if (recibido < 0) { showToast('El valor recibido no puede ser negativo', 'warning'); return; }
             const metodo = metodoSelect.value;
 
