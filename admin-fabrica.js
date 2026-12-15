@@ -3003,11 +3003,229 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
         }
     }
 
+    // ── EDITAR VENTA: solo valores de dinero ───────────────────────────
+    // Permite corregir el precio c/u de cada prenda, el total y lo que se
+    // recibió (y por qué medio). No toca cantidades ni prendas, así que el
+    // stock no cambia. Si el total escrito queda por debajo de la suma de
+    // las prendas, la diferencia se guarda como descuento fijo para que la
+    // factura cuadre.
+    function editarVentaFabrica(ventaId) {
+        if (!puedeHacer('ventas_editar')) {
+            showToast('No tienes permisos para editar ventas.', 'error');
+            return;
+        }
+        const venta = todasLasVentas.find(v => v.id === ventaId);
+        if (!venta) { showToast('No se encontró la venta', 'error'); return; }
+        if (venta.estado === 'Anulada' || venta.estado === 'Cancelada') {
+            showToast('No se puede editar una venta anulada.', 'info');
+            return;
+        }
+
+        const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmtNum = (n) => (Math.round(Number(n) || 0)).toLocaleString('es-CO');
+        // Pesos sin decimales: "32.000" es treinta y dos mil (el punto es de
+        // miles), así que se leen solo los dígitos.
+        const leerPesos = (v) => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
+        const items = (venta.items || []).map(i => ({ ...i }));
+        const subtotalDe = (precios) => items.reduce((s, it, idx) => s + (precios[idx] || 0) * (parseInt(it.cantidad, 10) || 0), 0);
+        const preciosOriginales = items.map(i => parseFloat(i.precio) || 0);
+        const subtotalOriginal = subtotalDe(preciosOriginales);
+        const totalOriginal = Number(venta.totalVenta) || 0;
+        const descuentoOriginal = Math.max(0, subtotalOriginal - totalOriginal);
+        const recibidoOriginal = (Number(venta.pagoEfectivo) || 0) + (Number(venta.pagoTransferencia) || 0);
+        const metodoOriginal = venta.metodoPago || ((Number(venta.pagoEfectivo) || 0) > 0 ? 'efectivo' : 'transferencia');
+
+        const filasHtml = items.map((it, idx) => {
+            const variacion = [it.talla, it.color].filter(x => x && normalizarVariacion(x) !== '').join(' · ');
+            return `
+                <div class="fv-edit-item">
+                    <div class="fv-edit-item-info">
+                        <div class="fv-edit-item-name">${esc(it.nombre || 'Producto')}</div>
+                        <div class="fv-edit-item-detail">${variacion ? esc(variacion) + ' · ' : ''}x${parseInt(it.cantidad, 10) || 0}</div>
+                    </div>
+                    <div class="fv-edit-money">
+                        <span>$</span>
+                        <input type="text" inputmode="numeric" class="fv-edit-precio" data-idx="${idx}" value="${fmtNum(preciosOriginales[idx])}" aria-label="Precio c/u de ${esc(it.nombre || 'Producto')}">
+                    </div>
+                </div>`;
+        }).join('');
+
+        const previo = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.className = 'fab-confirm fab-confirm--brand fv-edit-venta';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML = `
+            <div class="fab-confirm-box">
+                <span class="fab-confirm-icon"><i class="bi bi-pencil-square"></i></span>
+                <h2 class="fab-confirm-title">Editar venta</h2>
+                <p class="fab-confirm-text">${esc(venta.clienteNombre || 'Cliente General')} · las cantidades y el stock no cambian.</p>
+                <div class="fv-edit-scroll">
+                    ${items.length ? `<div class="fv-edit-label">Precio c/u</div>${filasHtml}` : ''}
+                    <div class="fv-edit-row fv-edit-subtotal"><span>Suma de prendas</span><strong class="fv-edit-subtotal-val"></strong></div>
+                    <label class="fv-edit-row">
+                        <span>Total de la venta</span>
+                        <span class="fv-edit-money"><span>$</span><input type="text" inputmode="numeric" class="fv-edit-total"></span>
+                    </label>
+                    <div class="fv-edit-row fv-edit-desc-row"><span>Descuento</span><strong class="fv-edit-desc-val"></strong></div>
+                    <label class="fv-edit-row">
+                        <span>Valor recibido</span>
+                        <span class="fv-edit-money"><span>$</span><input type="text" inputmode="numeric" class="fv-edit-recibido"></span>
+                    </label>
+                    <label class="fv-edit-row">
+                        <span>Método de pago</span>
+                        <select class="form-select form-select-sm fv-edit-metodo">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="fab-confirm-actions">
+                    <button type="button" class="fab-confirm-btn fab-confirm-btn--cancel">Cancelar</button>
+                    <button type="button" class="fab-confirm-btn fab-confirm-btn--ok">Guardar</button>
+                </div>
+            </div>`;
+
+        const precioInputs = [...overlay.querySelectorAll('.fv-edit-precio')];
+        const totalInput = overlay.querySelector('.fv-edit-total');
+        const recibidoInput = overlay.querySelector('.fv-edit-recibido');
+        const metodoSelect = overlay.querySelector('.fv-edit-metodo');
+        const subtotalEl = overlay.querySelector('.fv-edit-subtotal-val');
+        const descEl = overlay.querySelector('.fv-edit-desc-val');
+        const btnOk = overlay.querySelector('.fab-confirm-btn--ok');
+        const btnCancel = overlay.querySelector('.fab-confirm-btn--cancel');
+        metodoSelect.value = ['efectivo', 'transferencia', 'otro'].includes(metodoOriginal) ? metodoOriginal : 'efectivo';
+
+        // Mientras no se toque a mano, el total sigue a la suma de prendas
+        // (menos el descuento que ya tenía) y lo recibido sigue al total.
+        let totalManual = false;
+        let recibidoManual = recibidoOriginal !== totalOriginal;
+        totalInput.value = fmtNum(totalOriginal);
+        recibidoInput.value = fmtNum(recibidoOriginal);
+
+        const leerPrecios = () => precioInputs.map(inp => leerPesos(inp.value));
+        const formatearInput = (inp) => {
+            const n = leerPesos(inp.value);
+            inp.value = inp.value.trim() === '' ? '' : fmtNum(n);
+        };
+        const refrescar = () => {
+            const subtotal = subtotalDe(leerPrecios());
+            subtotalEl.textContent = formatoMonedaDashboard.format(subtotal);
+            if (!totalManual) totalInput.value = fmtNum(Math.max(0, subtotal - descuentoOriginal));
+            const total = leerPesos(totalInput.value);
+            if (!recibidoManual) recibidoInput.value = fmtNum(total);
+            const desc = Math.max(0, subtotal - total);
+            descEl.textContent = desc > 0 ? `-${formatoMonedaDashboard.format(desc)}` : formatoMonedaDashboard.format(0);
+            descEl.style.color = desc > 0 ? '' : 'inherit';
+        };
+        precioInputs.forEach(inp => inp.addEventListener('input', () => { formatearInput(inp); refrescar(); }));
+        totalInput.addEventListener('input', () => { totalManual = true; formatearInput(totalInput); refrescar(); });
+        recibidoInput.addEventListener('input', () => { recibidoManual = true; formatearInput(recibidoInput); });
+        overlay.querySelectorAll('input').forEach(inp => inp.addEventListener('focus', () => inp.select()));
+        refrescar();
+
+        const cerrar = () => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.classList.remove('is-open');
+            setTimeout(() => overlay.remove(), 180);
+            previo?.focus?.();
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); }
+        };
+        btnCancel.addEventListener('click', cerrar);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) cerrar(); });
+        document.addEventListener('keydown', onKey, true);
+
+        btnOk.addEventListener('click', async () => {
+            const precios = leerPrecios();
+            if (precios.some(p => p < 0)) { showToast('Los precios no pueden ser negativos', 'warning'); return; }
+            const subtotal = subtotalDe(precios);
+            const total = leerPesos(totalInput.value);
+            const recibido = leerPesos(recibidoInput.value);
+            if (total <= 0) { showToast('El total debe ser mayor a 0', 'warning'); return; }
+            if (recibido < 0) { showToast('El valor recibido no puede ser negativo', 'warning'); return; }
+            const metodo = metodoSelect.value;
+
+            const cambios = {
+                items: items.map((it, idx) => ({ ...it, precio: precios[idx] })),
+                totalVenta: total,
+                descuento: Math.max(0, subtotal - total),
+                descuentoTipo: 'fijo',
+                pagoEfectivo: metodo === 'efectivo' ? recibido : 0,
+                pagoTransferencia: metodo === 'efectivo' ? 0 : recibido,
+                metodoPago: metodo,
+                editadaEn: serverTimestamp(),
+                editadaPor: window.appContext?.nombre || window.appContext?.email || ''
+            };
+
+            btnOk.disabled = true;
+            btnOk.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+            const ventaRef = doc(db, 'ventas', ventaId);
+            try {
+                await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ventaRef);
+                    if (!snap.exists()) throw new Error('VENTA_NO_ENCONTRADA');
+                    const est = snap.data().estado;
+                    if (est === 'Anulada' || est === 'Cancelada') throw new Error('VENTA_YA_ANULADA');
+                    tx.update(ventaRef, cambios);
+                });
+
+                registrarAuditoria({
+                    accion: 'editar',
+                    modulo: 'ventas',
+                    entidadId: ventaId,
+                    entidadNombre: venta.clienteNombre || 'Cliente General',
+                    descripcion: `Venta ${ventaId.substring(0, 8).toUpperCase()} editada: total ${formatoMonedaDashboard.format(totalOriginal)} → ${formatoMonedaDashboard.format(total)}, recibido ${formatoMonedaDashboard.format(recibidoOriginal)} → ${formatoMonedaDashboard.format(recibido)}`,
+                    detalles: {
+                        totalAntes: totalOriginal, totalDespues: total,
+                        recibidoAntes: recibidoOriginal, recibidoDespues: recibido,
+                        metodoAntes: metodoOriginal, metodoDespues: metodo,
+                        precios: items.map((it, idx) => ({ nombre: it.nombre || '', talla: it.talla || '', color: it.color || '', antes: preciosOriginales[idx], despues: precios[idx] }))
+                            .filter(p => p.antes !== p.despues)
+                    }
+                });
+
+                const idx = todasLasVentas.findIndex(v => v.id === ventaId);
+                if (idx !== -1) {
+                    const { editadaEn, ...resto } = cambios;
+                    todasLasVentas[idx] = { ...todasLasVentas[idx], ...resto };
+                }
+                aplicarFiltrosHistorial();
+                cerrar();
+                showToast('Venta actualizada', 'success');
+            } catch (error) {
+                btnOk.disabled = false;
+                btnOk.textContent = 'Guardar';
+                if (error.message === 'VENTA_YA_ANULADA') {
+                    showToast('Esta venta fue anulada; no se puede editar.', 'info');
+                    cerrar();
+                } else if (error.message === 'VENTA_NO_ENCONTRADA') {
+                    showToast('Error: No se encontró la venta.', 'error');
+                    cerrar();
+                } else {
+                    console.error('Error al editar la venta de fábrica:', error);
+                    showToast('Error al guardar: ' + error.message, 'error');
+                }
+            }
+        });
+
+        document.body.appendChild(overlay);
+        requestAnimationFrame(() => overlay.classList.add('is-open'));
+    }
+
     document.getElementById('fv-lista-ventas')?.addEventListener('click', async (e) => {
         const cancelBtn = e.target.closest('.btn-cancel-sale-fabrica');
         if (cancelBtn) {
             const id = cancelBtn.closest('.venta-card')?.dataset.id;
             if (id) anularVentaFabrica(id);
+            return;
+        }
+        const editBtn = e.target.closest('.btn-edit-sale-fabrica');
+        if (editBtn) {
+            const id = editBtn.closest('.venta-card')?.dataset.id;
+            if (id) editarVentaFabrica(id);
             return;
         }
         const facturaBtn = e.target.closest('.btn-print-invoice-fabrica');
@@ -3123,6 +3341,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                 </div>
                 <div class="venta-card-actions">
                     <button class="btn btn-action btn-action-view btn-print-invoice-fabrica" title="Ver / reimprimir factura"><i class="bi bi-receipt"></i><span class="btn-action-text">Factura</span></button>
+                    ${puedeHacer('ventas_editar') && !estaAnulada ? `<button class="btn btn-action btn-action-edit btn-edit-sale-fabrica" title="Editar valores de la venta"><i class="bi bi-pencil-square"></i><span class="btn-action-text">Editar</span></button>` : ''}
                     ${puedeHacer('ventas_anular') ? `<button class="btn btn-action btn-action-danger btn-cancel-sale-fabrica" title="Anular venta" ${estaAnulada ? 'disabled' : ''}><i class="bi bi-x-circle"></i><span class="btn-action-text">Anular</span></button>` : ''}
                 </div>
             </div>`;

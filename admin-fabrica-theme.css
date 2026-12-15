@@ -4087,6 +4087,27 @@ body.dark-mode .fab-confirm-box { background: #1e1b27; }
 body.dark-mode .fab-confirm-btn--cancel { background: rgba(255,255,255,.07); color: rgba(255,255,255,.75); }
 body.dark-mode .fab-confirm--danger .fab-confirm-icon { background: rgba(239,68,68,.15); color: #fca5a5; }
 
+/* Editar venta (valores de dinero) */
+.fv-edit-venta .fab-confirm-box { max-width: 420px; max-height: calc(100dvh - 2.5rem); display: flex; flex-direction: column; }
+.fv-edit-scroll { margin-top: 1rem; overflow-y: auto; text-align: left; flex: 1 1 auto; min-height: 0; }
+.fv-edit-label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary, #666); margin-bottom: .35rem; }
+.fv-edit-item { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--neutral-100, #f0f0f0); }
+.fv-edit-item-info { flex: 1 1 auto; min-width: 0; }
+.fv-edit-item-name { font-weight: 700; font-size: .88rem; color: var(--text-primary, #333); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-edit-item-detail { font-size: .75rem; color: var(--text-secondary, #888); text-transform: uppercase; }
+.fv-edit-money { display: inline-flex; align-items: center; gap: .25rem; flex: 0 0 auto; border: 1px solid var(--neutral-200, #e2e2e2); border-radius: 10px; padding: 0 .55rem; background: var(--surface-raised, #fff); }
+.fv-edit-money > span { color: var(--text-secondary, #888); font-weight: 600; }
+.fv-edit-money input { width: 7.5rem; height: 40px; border: 0; outline: 0; background: transparent; text-align: right; font-weight: 700; font-size: 16px; color: var(--text-primary, #333); font-family: inherit; }
+.fv-edit-money:focus-within { border-color: var(--brand-500, #D988B9); box-shadow: 0 0 0 3px rgba(217,136,185,.18); }
+.fv-edit-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem 0; margin: 0; font-size: .88rem; color: var(--text-primary, #333); }
+.fv-edit-row > span:first-child { font-weight: 600; }
+.fv-edit-subtotal { margin-top: .35rem; color: var(--text-secondary, #666); }
+.fv-edit-desc-val { color: #b42318; }
+.fv-edit-metodo { width: auto; min-width: 9.5rem; font-size: 16px; }
+body.dark-mode .fv-edit-money { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.12); }
+body.dark-mode .fv-edit-money input, body.dark-mode .fv-edit-row, body.dark-mode .fv-edit-item-name { color: rgba(255,255,255,.9); }
+body.dark-mode .fv-edit-item { border-color: rgba(255,255,255,.08); }
+
 /* ════════════════════════════════════════════════════════════════
    MENÚ "MÁS" EN EL CELULAR — hoja que sube desde abajo: perfil arriba,
    todas las secciones en mosaicos de 4 columnas (sin desplazar) y el
