@@ -5483,3 +5483,8 @@ body.fab-page.dark-mode #ventas .pos-hold-del:hover { background: rgba(198,40,40
 }
 .fab-page #productos .pf-more span { font-weight: 500; color: var(--text-secondary); }
 .fab-page #productos .pf-more:hover { background: var(--brand-50); }
+
+/* Pedido web ya vendido: quitar de "Por revisar" */
+.pw2-ya-vendido { display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; margin-top: .6rem; padding: .55rem .75rem; border: 1px dashed var(--neutral-300, #d6d6d6); border-radius: 12px; background: transparent; color: var(--text-secondary, #666); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.pw2-ya-vendido:hover { background: var(--neutral-100, #f5f5f5); color: var(--text-primary, #333); }
+body.dark-mode .pw2-ya-vendido { border-color: rgba(255,255,255,.15); color: rgba(255,255,255,.7); }

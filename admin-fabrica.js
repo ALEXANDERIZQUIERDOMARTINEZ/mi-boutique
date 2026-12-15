@@ -1050,7 +1050,11 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             descuento: descuentoInput.value,
             descuentoTipo: descuentoTipoSelect.value,
             metodoPago: metodoPagoSeleccionado,
-            recibido: pagoRecibidoInput.value
+            recibido: pagoRecibidoInput.value,
+            // Si la venta viene de un pedido web, se guarda de cuál: sin esto,
+            // al retomar el borrador y registrar la venta, el pedido se
+            // quedaba en "Por revisar" aunque ya se hubiera vendido.
+            pedidoWebId: pedidoWebEnVenta || null
         });
         escribirBorradores(lista);
         reiniciarFormularioVenta();
@@ -1084,6 +1088,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
         document.querySelectorAll('#fv-metodo-pago-row .sv-pay-method-btn').forEach(b =>
             b.classList.toggle('active', b.dataset.metodo === metodoPagoSeleccionado));
         pagoRecibidoInput.value = borrador.recibido || '0';
+        pedidoWebEnVenta = carrito.length ? (borrador.pedidoWebId || null) : null;
         escribirBorradores(lista.filter(b => b.id !== id));
         renderCarrito();
         bootstrap.Modal.getInstance(document.getElementById('fvDraftsModal'))?.hide();
@@ -3574,7 +3579,7 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             // descontó. Solo se puede saber para los aceptados desde que el
             // pedido guarda el ventaId (esta versión); los anteriores no se marcan.
             const fechaAcept = order.fechaAceptacion?.toDate?.();
-            const sinVenta = estado === 'aceptado' && !order.ventaId && fechaAcept && fechaAcept >= PEDIDOS_CON_VENTA_ENLAZADA_DESDE;
+            const sinVenta = estado === 'aceptado' && !order.ventaId && !order.ventaRegistradaAparte && fechaAcept && fechaAcept >= PEDIDOS_CON_VENTA_ENLAZADA_DESDE;
             const acciones = sinVenta ? `
                 <div class="pw-sin-venta">
                     <i class="bi bi-exclamation-triangle-fill"></i>
@@ -3611,7 +3616,8 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                     </div>
                     ${order.observaciones ? `<div class="pw2-obs"><i class="bi bi-chat-left-text"></i>${escPw(order.observaciones)}</div>` : ''}
                 </button>
-                <div class="pw2-detail">${detalle}</div>
+                <div class="pw2-detail">${detalle}${isPendiente ? `
+                    <button type="button" class="pw2-ya-vendido btn-sold-order-fab" data-order-id="${orderId}"><i class="bi bi-bag-check"></i> Ya lo vendí: quitar de pendientes</button>` : ''}</div>
                 ${acciones}`;
 
             return card;
@@ -3647,6 +3653,8 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
             }
             const a = e.target.closest('.btn-accept-order-fab');
             const r = e.target.closest('.btn-reject-order-fab');
+            const v = e.target.closest('.btn-sold-order-fab');
+            if (v) { e.preventDefault(); await handleMarcarVendido(v.dataset.orderId); return; }
             if (a) { e.preventDefault(); await handleAcceptOrder(a.dataset.orderId); }
             else if (r) { e.preventDefault(); await handleRejectOrder(r.dataset.orderId); }
         });
@@ -3680,6 +3688,22 @@ function elegirFab({ titulo = 'Elige una opción', mensaje = '', opciones = [], 
                 bulkBtn.disabled = false;
             }
         });
+
+        // Para pedidos que ya se vendieron pero se quedaron en "Por revisar"
+        // (p. ej. la venta se armó desde un borrador guardado antes de que el
+        // borrador recordara el pedido). No registra venta ni toca stock: solo
+        // lo pasa a Aceptados.
+        async function handleMarcarVendido(orderId) {
+            if (!(await confirmarFab({
+                titulo: '¿Ya registraste la venta de este pedido?',
+                mensaje: 'Pasará a Aceptados. No se registra otra venta ni se descuenta stock.',
+                confirmar: 'Sí, quitar', tono: 'brand', icono: 'bi-bag-check'
+            }))) return;
+            try {
+                await updateDoc(doc(db, 'pedidosWeb', orderId), { estado: 'aceptado', fechaAceptacion: serverTimestamp(), ventaRegistradaAparte: true });
+                showToast('Pedido pasado a Aceptados', 'success');
+            } catch (err) { console.error('Error al marcar vendido:', err); showToast('No se pudo actualizar el pedido', 'error'); }
+        }
 
         async function handleRejectOrder(orderId) {
             if (!(await confirmarFab({
