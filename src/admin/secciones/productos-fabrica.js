@@ -6,6 +6,35 @@
 import { WHOLESALE_TIER_GROUPS } from "../../../wholesale-tiers.js?v=2";
 import { addDoc, deleteDoc, doc, getDocs, orderBy, query, runTransaction, serverTimestamp, updateDoc, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js";
+import { registrarAuditoria } from "../../../auditoria.js?v=1.1.0";
+
+// Deja en el historial de stock de la prenda (colección auditoria, mismo
+// formato que admin-fabrica.js) cada cambio de stock hecho desde este panel.
+// Sin esto, el historial de Fábrica mostraba "El stock no cuadra" porque
+// estos cambios no quedaban registrados.
+function registrarStockFabricaDesdeBoutique(productoId, nombre, antesLista, despuesLista, motivo) {
+    const n = (t) => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/^unic[oa]$/, '');
+    const clave = (v) => n(v.talla) + '|' + n(v.color);
+    const antes = new Map(), despues = new Map();
+    (antesLista || []).forEach(v => { const k = clave(v); const p = antes.get(k); antes.set(k, { talla: v.talla || '', color: v.color || '', stock: (p?.stock || 0) + (parseFloat(v.stock) || 0) }); });
+    (despuesLista || []).forEach(v => { const k = clave(v); const p = despues.get(k); despues.set(k, { talla: v.talla || '', color: v.color || '', stock: (p?.stock || 0) + (parseFloat(v.stock) || 0) }); });
+    const cambios = [];
+    new Set([...antes.keys(), ...despues.keys()]).forEach(k => {
+        const a = antes.get(k), d = despues.get(k);
+        const sa = a?.stock || 0, sd = d?.stock || 0;
+        if (sa !== sd) cambios.push({ talla: (d || a).talla, color: (d || a).color, antes: sa, despues: sd, diferencia: sd - sa });
+    });
+    if (!cambios.length) return;
+    const etiqueta = (c) => [c.color, c.talla].filter(x => n(x)).join(' / ') || 'Única';
+    registrarAuditoria({
+        accion: 'stock',
+        modulo: 'stock',
+        entidadId: productoId,
+        entidadNombre: nombre || productoId,
+        descripcion: `${motivo}: ${cambios.map(c => `${etiqueta(c)} ${c.antes} → ${c.despues}`).join(', ')}`,
+        detalles: { motivo, ventaId: null, coleccion: 'productosFabrica', cambios }
+    });
+}
 
 // ========================================================================
 // ✅ SECCIÓN: PRODUCTOS FÁBRICA — catálogo propio, independiente de Boutique
@@ -313,10 +342,12 @@ export function init(ctx) {
                 const norm = (t) => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/^unic[oa]$/, '');
                 const igual = (v, talla, color) => norm(v.talla) === norm(talla) && norm(v.color) === norm(color);
                 const productoRef = doc(db, 'productosFabrica', id);
+                let stockAntes = [], stockDespues = [];
                 await runTransaction(db, async (tx) => {
                     const snap = await tx.get(productoRef);
                     if (!snap.exists()) throw new Error('Este producto ya no existe.');
                     const actuales = snap.data().variaciones || [];
+                    stockAntes = actuales.map(v => ({ ...v }));
                     const usadas = new Set();
                     const resultado = filas.map(f => {
                         if (!f.esOriginal) return { talla: f.talla, color: f.color, stock: Math.max(0, f.stock) };
@@ -330,18 +361,22 @@ export function init(ctx) {
                         if (!usadas.has(i) && !alAbrir.some(f => igual(v, f.origTalla, f.origColor))) resultado.push(v); // agregada por otro dispositivo
                     });
                     tx.update(productoRef, { ...datos, variaciones: resultado });
+                    stockDespues = resultado;
                 });
+                registrarStockFabricaDesdeBoutique(id, nombre, stockAntes, stockDespues, 'Ajuste manual (panel Boutique)');
                 showToast('Producto actualizado', 'success');
             } else {
-                await addDoc(productosFabricaCollection, {
+                const variacionesNuevas = filas.map(({ talla, color, stock }) => ({ talla, color, stock }));
+                const nuevoRef = await addDoc(productosFabricaCollection, {
                     ...datos,
-                    variaciones: filas.map(({ talla, color, stock }) => ({ talla, color, stock })),
+                    variaciones: variacionesNuevas,
                     // Los productos de Fábrica pertenecen a la empresa 'fabrica'
                     // (admin-fabrica.html solo muestra esos), no a la de este panel.
                     tenantId: 'fabrica',
                     codigo: 'PF' + Date.now().toString().slice(-6),
                     timestamp: serverTimestamp()
                 });
+                registrarStockFabricaDesdeBoutique(nuevoRef.id, nombre, [], variacionesNuevas, 'Producto creado (panel Boutique)');
                 showToast('Producto guardado', 'success');
             }
 

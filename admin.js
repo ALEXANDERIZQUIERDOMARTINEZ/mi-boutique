@@ -6776,9 +6776,9 @@ document.addEventListener('click', (e) => {
     // Inventario Fábrica — hilazas, hilos y telas → src/admin/secciones/inventario-fabrica.js
     cargarSeccionDiferida('#inventario-fabrica', () => import('./src/admin/secciones/inventario-fabrica.js?v=3'));
     // Productos Fábrica → src/admin/secciones/productos-fabrica.js
-    cargarSeccionDiferida('#productos-fabrica', () => import('./src/admin/secciones/productos-fabrica.js?v=4'));
+    cargarSeccionDiferida('#productos-fabrica', () => import('./src/admin/secciones/productos-fabrica.js?v=5'));
     // Cargue masivo Fábrica → src/admin/secciones/cargue-masivo-fabrica.js
-    cargarSeccionDiferida('#cargue-masivo-fabrica', () => import('./src/admin/secciones/cargue-masivo-fabrica.js?v=3'));
+    cargarSeccionDiferida('#cargue-masivo-fabrica', () => import('./src/admin/secciones/cargue-masivo-fabrica.js?v=4'));
 
 });
 

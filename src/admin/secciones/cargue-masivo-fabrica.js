@@ -5,6 +5,35 @@
 // admin.js (db, colecciones, helpers) llega ahora en `ctx`.
 import { WHOLESALE_TIER_GROUPS } from "../../../wholesale-tiers.js?v=2";
 import { addDoc, collection, doc, getDocs, query, serverTimestamp, updateDoc, where, runTransaction } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { registrarAuditoria } from "../../../auditoria.js?v=1.1.0";
+
+// Deja en el historial de stock de la prenda (colección auditoria, mismo
+// formato que admin-fabrica.js) cada cambio de stock hecho desde este panel.
+// Sin esto, el historial de Fábrica mostraba "El stock no cuadra" porque
+// estos cambios no quedaban registrados.
+function registrarStockFabricaDesdeBoutique(productoId, nombre, antesLista, despuesLista, motivo) {
+    const n = (t) => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/^unic[oa]$/, '');
+    const clave = (v) => n(v.talla) + '|' + n(v.color);
+    const antes = new Map(), despues = new Map();
+    (antesLista || []).forEach(v => { const k = clave(v); const p = antes.get(k); antes.set(k, { talla: v.talla || '', color: v.color || '', stock: (p?.stock || 0) + (parseFloat(v.stock) || 0) }); });
+    (despuesLista || []).forEach(v => { const k = clave(v); const p = despues.get(k); despues.set(k, { talla: v.talla || '', color: v.color || '', stock: (p?.stock || 0) + (parseFloat(v.stock) || 0) }); });
+    const cambios = [];
+    new Set([...antes.keys(), ...despues.keys()]).forEach(k => {
+        const a = antes.get(k), d = despues.get(k);
+        const sa = a?.stock || 0, sd = d?.stock || 0;
+        if (sa !== sd) cambios.push({ talla: (d || a).talla, color: (d || a).color, antes: sa, despues: sd, diferencia: sd - sa });
+    });
+    if (!cambios.length) return;
+    const etiqueta = (c) => [c.color, c.talla].filter(x => n(x)).join(' / ') || 'Única';
+    registrarAuditoria({
+        accion: 'stock',
+        modulo: 'stock',
+        entidadId: productoId,
+        entidadNombre: nombre || productoId,
+        descripcion: `${motivo}: ${cambios.map(c => `${etiqueta(c)} ${c.antes} → ${c.despues}`).join(', ')}`,
+        detalles: { motivo, ventaId: null, coleccion: 'productosFabrica', cambios }
+    });
+}
 
 // ========================================================================
 // ✅ SECCIÓN: CARGUE MASIVO FÁBRICA — mismo asistente de 3 pasos que
@@ -48,9 +77,12 @@ export function init(ctx) {
     const normCM = (v) => { const n = (v || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(); return (n === 'unica' || n === 'unico') ? '' : n; };
     async function fusionarVariacionesEnTransaccion(productoId, nuevasVariaciones, accion) {
         const ref = doc(db, 'productosFabrica', productoId);
+        let stockAntes = [], stockDespues = [], nombre = '';
         await runTransaction(db, async (tx) => {
             const snap = await tx.get(ref);
             const actuales = snap.exists() ? (snap.data().variaciones || []).map(v => ({ ...v })) : [];
+            stockAntes = actuales.map(v => ({ ...v }));
+            nombre = snap.exists() ? (snap.data().nombre || '') : '';
             nuevasVariaciones.forEach(nuevaVar => {
                 const talla = nuevaVar.talla || '', color = nuevaVar.color || '';
                 const idx = actuales.findIndex(v => normCM(v.talla) === normCM(talla) && normCM(v.color) === normCM(color));
@@ -61,7 +93,9 @@ export function init(ctx) {
                 }
             });
             tx.update(ref, { variaciones: actuales });
+            stockDespues = actuales;
         });
+        registrarStockFabricaDesdeBoutique(productoId, nombre, stockAntes, stockDespues, accion === 'reemplazar' ? 'Cargue masivo (reemplazar, panel Boutique)' : 'Cargue masivo (sumar, panel Boutique)');
     }
 
     async function leerExcel(archivo) {
@@ -292,6 +326,7 @@ export function init(ctx) {
             stock: v.cantidad || 0
         }));
         await updateDoc(productoRef, { variaciones: variacionesArray });
+        registrarStockFabricaDesdeBoutique(productoId, productoId, [], variacionesArray, 'Producto creado (cargue masivo, panel Boutique)');
     }
 
     // ── 7) Historial del cargue ──
