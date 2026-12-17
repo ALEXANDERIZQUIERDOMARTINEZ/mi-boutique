@@ -6085,6 +6085,147 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ================================================================
+    // TABLA: LO MÁS VENDIDO (mínimo 15 prendas, período 7/30/90 días)
+    // ================================================================
+    // Agrupa por producto (productoId; si la venta es vieja y no lo tiene,
+    // por nombre). Cuenta solo ventas al detal no anuladas. Muestra foto,
+    // unidades, dinero vendido (precio × cantidad), la talla/color que más
+    // sale y el stock actual para saber qué reponer.
+    const TOP_MINIMO = 15;
+    let topDias = 30;
+    let topFilas = [];
+    let topMostrarTodo = false;
+    let topPedidoId = 0;
+
+    const escTop = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function pintarTablaMasVendidos() {
+        const tbody = document.getElementById('db-top-vendidos-body');
+        const verMas = document.getElementById('db-top-ver-mas');
+        const resumen = document.getElementById('db-top-resumen');
+        if (!tbody) return;
+
+        if (resumen) {
+            const unidades = topFilas.reduce((s, f) => s + f.unidades, 0);
+            resumen.textContent = topFilas.length
+                ? `${topFilas.length} prenda${topFilas.length === 1 ? '' : 's'} · ${unidades} unidades en los últimos ${topDias} días`
+                : `Últimos ${topDias} días`;
+        }
+
+        if (!topFilas.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No hay ventas en los últimos ${topDias} días</td></tr>`;
+            if (verMas) verMas.hidden = true;
+            return;
+        }
+
+        const visibles = topMostrarTodo ? topFilas : topFilas.slice(0, TOP_MINIMO);
+        tbody.innerHTML = visibles.map((f, i) => {
+            const producto = f.productoId ? localProductsMap.get(f.productoId) : null;
+            const nombre = producto?.nombre || f.nombre;
+            const img = producto ? urlMiniatura(producto) : '';
+            const foto = img
+                ? `<img src="${escTop(img)}" alt="" class="fdb-top-thumb" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fdb-top-thumb',innerHTML:'<i class=&quot;bi bi-image&quot;></i>'}))">`
+                : '<span class="fdb-top-thumb"><i class="bi bi-bag"></i></span>';
+            const detalle = [producto?.codigo || f.codigo, f.varTop].filter(Boolean).join(' · ');
+            let stockHtml = '<span class="text-muted">—</span>';
+            if (producto) {
+                const stock = obtenerStockTotalProducto(producto);
+                const clase = stock <= 0 ? ' is-out' : (stock <= 2 ? ' is-low' : '');
+                stockHtml = `<span class="fdb-top-stock${clase}" title="${stock <= 0 ? 'Agotado' : stock <= 2 ? 'Bajo stock' : 'En stock'}">${stock <= 0 ? 'Agotado' : stock}</span>`;
+            }
+            return `
+                <tr class="${i < 3 ? 'is-podio' : ''}">
+                    <td class="fdb-top-rank">${i + 1}</td>
+                    <td class="fdb-top-cell-prod">
+                        <div class="fdb-top-prod">
+                            ${foto}
+                            <div>
+                                <div class="fdb-top-name" title="${escTop(nombre)}">${escTop(nombre)}</div>
+                                ${detalle ? `<div class="fdb-top-detail">${escTop(detalle)}</div>` : ''}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-end fdb-top-units">${f.unidades}</td>
+                    <td class="text-end fdb-top-col-money">${formatoMoneda.format(f.dinero)}</td>
+                    <td class="text-end">${stockHtml}</td>
+                </tr>`;
+        }).join('');
+
+        if (verMas) {
+            verMas.hidden = topFilas.length <= TOP_MINIMO;
+            verMas.textContent = topMostrarTodo ? 'Ver menos' : `Ver todas (${topFilas.length})`;
+        }
+    }
+
+    async function cargarTablaMasVendidos(dias) {
+        const tbody = document.getElementById('db-top-vendidos-body');
+        if (!tbody) return;
+        topDias = dias;
+        topMostrarTodo = false;
+        const pedido = ++topPedidoId;
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span></td></tr>';
+
+        try {
+            const desde = new Date();
+            desde.setDate(desde.getDate() - (dias - 1));
+            desde.setHours(0, 0, 0, 0);
+            const snapshot = await getDocs(query(salesCollection, where('timestamp', '>=', Timestamp.fromDate(desde))));
+            if (pedido !== topPedidoId) return; // el usuario ya cambió de período
+
+            const grupos = new Map();
+            snapshot.forEach(docSnap => {
+                const venta = docSnap.data();
+                if (venta.estado === 'Anulada' || venta.estado === 'Cancelada') return;
+                if (venta.tipoVenta === 'mayorista') return;
+                (venta.items || []).forEach(item => {
+                    const cantidad = parseInt(item.cantidad, 10) || 0;
+                    if (cantidad <= 0) return;
+                    const nombre = (item.nombre || 'Sin nombre').trim();
+                    const clave = item.productoId || ('nombre:' + nombre.toLowerCase());
+                    let g = grupos.get(clave);
+                    if (!g) {
+                        g = { productoId: item.productoId || '', nombre, codigo: item.codigo || '', unidades: 0, dinero: 0, variaciones: new Map() };
+                        grupos.set(clave, g);
+                    }
+                    const precio = parseFloat(item.precio ?? item.precioUnitario) || 0;
+                    g.unidades += cantidad;
+                    g.dinero += precio * cantidad;
+                    const variacion = [item.talla, item.color]
+                        .filter(v => v && !/^(unica|única|unico|único)$/i.test(String(v).trim()))
+                        .join(' / ');
+                    if (variacion) g.variaciones.set(variacion, (g.variaciones.get(variacion) || 0) + cantidad);
+                });
+            });
+
+            topFilas = [...grupos.values()]
+                .map(g => {
+                    const masVendida = [...g.variaciones.entries()].sort((a, b) => b[1] - a[1])[0];
+                    return { ...g, varTop: masVendida && g.variaciones.size > 1 ? `Más pedida: ${masVendida[0]}` : (masVendida ? masVendida[0] : '') };
+                })
+                .sort((a, b) => (b.unidades - a.unidades) || (b.dinero - a.dinero) || a.nombre.localeCompare(b.nombre));
+
+            pintarTablaMasVendidos();
+            // El catálogo (fotos y stock) puede llegar después que las ventas.
+            if (!localProductsMap.size) setTimeout(() => { if (pedido === topPedidoId) pintarTablaMasVendidos(); }, 2500);
+        } catch (error) {
+            if (pedido !== topPedidoId) return;
+            console.error('❌ Error al cargar lo más vendido:', error);
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">No se pudo cargar</td></tr>';
+        }
+    }
+
+    document.querySelectorAll('#db-top-vendidos .fdb-top-periodo').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#db-top-vendidos .fdb-top-periodo').forEach(b => b.classList.toggle('active', b === btn));
+            cargarTablaMasVendidos(parseInt(btn.dataset.dias, 10) || 30);
+        });
+    });
+    document.getElementById('db-top-ver-mas')?.addEventListener('click', () => {
+        topMostrarTodo = !topMostrarTodo;
+        pintarTablaMasVendidos();
+    });
+
+    // ================================================================
     // TIMELINE: ACTIVIDAD RECIENTE
     // ================================================================
     // Últimas 5 ventas al detal, en tiempo real, con el mismo diseño que el
@@ -6164,6 +6305,7 @@ document.addEventListener('DOMContentLoaded', () => {
     crearGraficoTendencia(7);
     crearGraficoTopProductos();
     actualizarActividadReciente();
+    cargarTablaMasVendidos(topDias);
 
     console.log("✅ Gráficas del dashboard inicializadas");
 
