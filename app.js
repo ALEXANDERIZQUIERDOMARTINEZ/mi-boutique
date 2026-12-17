@@ -85,6 +85,22 @@ function compressImage(file, maxWidth = 1200, quality = 0.7) {
     });
 }
 
+// Comprime el comprobante hasta que quepa holgado en un documento de
+// Firestore (límite 1 MB por documento). Las capturas de pantalla de
+// celular son muy altas y a veces pasaban del límite → el pedido no se
+// guardaba. Devuelve '' si la imagen no se puede leer (p. ej. HEIC en
+// Android).
+const COMPROBANTE_MAX_CHARS = 450000; // ~450 KB en base64
+async function comprimirComprobante(file) {
+    const intentos = [[1200, 0.7], [1000, 0.6], [900, 0.5], [750, 0.45], [600, 0.4]];
+    let ultimo = '';
+    for (const [ancho, calidad] of intentos) {
+        ultimo = await compressImage(file, ancho, calidad) || '';
+        if (!ultimo || ultimo.length <= COMPROBANTE_MAX_CHARS) return ultimo;
+    }
+    return ultimo.length <= 900000 ? ultimo : '';
+}
+
 let bsToast = null;
 let cart = [];
 let productsMap = new Map();
@@ -3339,143 +3355,120 @@ document.addEventListener('DOMContentLoaded', () => {
             return; // Cancelar la compra
         }
 
-        // Generar ID de comprobante antes de abrir WhatsApp (para incluir el link en el mensaje)
-        const comprobanteId = (pago === 'Transferencia' && comprobanteFile)
-            ? (Date.now().toString(36) + Math.random().toString(36).substring(2, 8))
-            : null;
+        // ── Flujo de envío ───────────────────────────────────────────────
+        // IMPORTANTE: primero se GUARDA el pedido (comprobante + cliente +
+        // pedido) y SOLO DESPUÉS se abre WhatsApp. Antes se abría WhatsApp
+        // primero y se guardaba "en segundo plano": en el celular, al saltar
+        // a WhatsApp el navegador congela la pestaña de la tienda y las
+        // escrituras nunca terminaban → el pedido no llegaba a la boutique
+        // y el link del comprobante quedaba vacío.
+        const submitBtn = e.submitter || document.querySelector('#checkout-form .co-btn-submit[type="submit"]');
+        if (submitBtn && submitBtn.dataset.enviando === '1') return; // evitar doble envío
+        const submitBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) {
+            submitBtn.dataset.enviando = '1';
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Enviando pedido…';
+        }
+        const restaurarBoton = () => {
+            if (!submitBtn) return;
+            submitBtn.dataset.enviando = '';
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = submitBtnHtml;
+        };
 
-        // Abrir ventana en blanco ANTES del primer await para evitar bloqueo de popups en móvil
-        let _waWindow = null;
-        try { _waWindow = window.open('about:blank', '_blank'); } catch (_) {}
+        // Una operación de red que tarda demasiado no debe dejar al cliente
+        // esperando para siempre (la conexión del celular a veces se cuelga).
+        const conLimite = (promesa, ms) => Promise.race([
+            promesa,
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+        ]);
 
-        // Construir y enviar mensaje WhatsApp AHORA (sin esperar Firebase)
-        {
-            const fmt = n => n.toLocaleString('es-CO');
-            const localRef = Date.now().toString(36).slice(-6).toUpperCase();
+        // ID del pedido generado de antemano para usarlo en el mensaje.
+        const pedidoRef = doc(webOrdersCollection);
+        const refCorta = pedidoRef.id.slice(-6).toUpperCase();
+        const itemsPedido = cart.map(item => ({
+            productoId: item.id || '',
+            codigo: item.codigo || '',
+            nombre: item.nombre || '',
+            talla: item.talla || '',
+            color: item.color || '',
+            cantidad: item.cantidad || 0,
+            precio: item.precio || 0,
+            total: item.total || 0
+        }));
 
-            let waMsg = `🛍 *PEDIDO #${localRef}* — Mishell'ES\n\n`;
-
-            waMsg += `👤 *${nombre}*\n`;
-            waMsg += `📞 ${whatsapp}\n`;
-            waMsg += `🆔 CC: ${cedula}\n`;
-            waMsg += `📍 ${ciudad}`;
-            if (barrio) waMsg += ', ' + barrio;
-            waMsg += `\n🏠 ${direccion}\n\n`;
-
-            waMsg += `🛒 *Productos:*\n`;
-            cart.forEach(item => {
-                const talla = item.talla && item.talla.toLowerCase() !== 'unica' && item.talla.toLowerCase() !== 'única' ? ' T:' + item.talla : '';
-                const color = item.color && item.color !== 'unico' ? ' C:' + item.color : '';
-                waMsg += `• ${item.nombre}${talla}${color} ×${item.cantidad} — $${fmt(item.total)}\n`;
-            });
-            waMsg += '\n';
-
-            waMsg += `💳 *Pago:* ${pago}`;
-            if (pago === 'Transferencia' && selectedTransferType) waMsg += ' / ' + selectedTransferType;
-            waMsg += '\n';
-            if (comprobanteId) {
-                const origin = window.location.origin;
-                waMsg += `📋 ${origin}/comprobante.html?id=${comprobanteId}\n`;
+        // 0. Comprimir y guardar el comprobante (colección pública).
+        let comprobanteId = null;
+        let comprobanteBase64 = '';
+        if (pago === 'Transferencia' && comprobanteFile) {
+            try {
+                comprobanteBase64 = await comprimirComprobante(comprobanteFile);
+                if (comprobanteBase64) {
+                    const idComp = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+                    for (let intento = 1; intento <= 3 && !comprobanteId; intento++) {
+                        try {
+                            await conLimite(setDoc(doc(db, 'comprobantes', idComp), {
+                                imageBase64: comprobanteBase64,
+                                pedidoId: pedidoRef.id,
+                                timestamp: serverTimestamp()
+                            }), 20000);
+                            comprobanteId = idComp;
+                        } catch (writeErr) {
+                            console.error(`Error guardando comprobante (intento ${intento}):`, writeErr);
+                            if (intento < 3) await new Promise(r => setTimeout(r, intento * 1000));
+                        }
+                    }
+                } else {
+                    console.warn('No se pudo leer la imagen del comprobante (formato no compatible).');
+                }
+            } catch (compErr) {
+                console.error('Error procesando comprobante:', compErr);
             }
-            if (costoEnvio > 0) {
-                waMsg += `\n📦 Subtotal: $${fmt(subtotal)}`;
-                waMsg += `\n🚗 Domicilio: $${fmt(costoEnvio)}`;
-                waMsg += `\n💰 *Total: $${fmt(total)}*`;
-            } else {
-                waMsg += `\n💰 *Total: $${fmt(total)}*`;
-                if (ciudad !== 'Montería') waMsg += '\n🚚 Envío por Interrapidísimo (coordinar con la tienda)';
-            }
-            if (observaciones) waMsg += `\n\n📝 ${observaciones}`;
-
-            const waUrl = `https://wa.me/573046084971?text=${encodeURIComponent(waMsg)}`;
-            if (_waWindow) {
-                _waWindow.location.href = waUrl;
-            } else {
-                window.open(waUrl, '_blank');
-            }
-            const waBtn = document.getElementById('whatsapp-confirm-btn');
-            if (waBtn) waBtn.href = waUrl;
         }
 
+        // 1. Guardar barrio personalizado si es nuevo (no crítico).
         try {
-            // 0. Comprimir y guardar comprobante en colección pública (con ID pre-generado)
-            let comprobanteBase64 = '';
-            if (comprobanteId && comprobanteFile) {
-                try {
-                    comprobanteBase64 = await compressImage(comprobanteFile) || '';
-                    if (comprobanteBase64) {
-                        let saved = false;
-                        for (let attempt = 1; attempt <= 3 && !saved; attempt++) {
-                            try {
-                                await setDoc(doc(db, 'comprobantes', comprobanteId), {
-                                    imageBase64: comprobanteBase64,
-                                    timestamp: serverTimestamp()
-                                });
-                                saved = true;
-                            } catch (writeErr) {
-                                if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 1000));
-                            }
-                        }
-                        if (!saved) {
-                            showToast('⚠️ No se pudo guardar el comprobante. Envíalo directamente por WhatsApp.', 'error');
-                        }
-                    }
-                } catch (compErr) {
-                    console.error('Error procesando comprobante:', compErr);
-                    showToast('⚠️ No se pudo procesar el comprobante. Envíalo directamente por WhatsApp.', 'error');
+            if (barrio && ciudad && neighborhoodsByCity[ciudad] && !_barrioExistente(barrio)) {
+                const neighborhoodSnapshot = await conLimite(getDocs(query(
+                    neighborhoodsCollection,
+                    where('ciudad', '==', ciudad),
+                    where('nombre', '==', barrio)
+                )), 10000);
+                if (neighborhoodSnapshot.empty) {
+                    await conLimite(addDoc(neighborhoodsCollection, {
+                        ciudad: ciudad,
+                        nombre: barrio,
+                        // Tarifa de barrio nuevo; el admin la ajusta en
+                        // "Tarifas de domicilio".
+                        tarifa: TARIFA_BARRIO_NUEVO,
+                        fechaCreacion: serverTimestamp()
+                    }), 10000);
+                    _currentNeighborhoodList.push(barrio);
+                    _barrioTarifaMap[_normBarrio(barrio)] = TARIFA_BARRIO_NUEVO;
                 }
             }
+        } catch (barrioErr) {
+            console.error('No se pudo guardar el barrio nuevo:', barrioErr);
+        }
 
-            // 1. Guardar barrio personalizado si es nuevo
-            if (barrio && ciudad && neighborhoodsByCity[ciudad]) {
-                // Ya existe (lista del admin o agregado antes por otro
-                // cliente) sin importar mayúsculas/tildes → no duplicar.
-                const isPredefined = !!_barrioExistente(barrio);
-                if (!isPredefined) {
-                    // Verificar si ya existe en la base de datos
-                    const neighborhoodQuery = query(
-                        neighborhoodsCollection,
-                        where('ciudad', '==', ciudad),
-                        where('nombre', '==', barrio)
-                    );
-                    const neighborhoodSnapshot = await getDocs(neighborhoodQuery);
-
-                    if (neighborhoodSnapshot.empty) {
-                        // Guardar nuevo barrio
-                        await addDoc(neighborhoodsCollection, {
-                            ciudad: ciudad,
-                            nombre: barrio,
-                            // Tarifa de barrio nuevo; el admin la ajusta en
-                            // "Tarifas de domicilio".
-                            tarifa: TARIFA_BARRIO_NUEVO,
-                            fechaCreacion: serverTimestamp()
-                        });
-                        _currentNeighborhoodList.push(barrio);
-                        _barrioTarifaMap[_normBarrio(barrio)] = TARIFA_BARRIO_NUEVO;
-                    }
-                }
-            }
-
-            // 2. Verificar si el cliente ya existe
-            const clientQuery = query(clientsCollection, where('cedula', '==', cedula));
-            const clientSnapshot = await getDocs(clientQuery);
-
-            let clientId = null;
+        // 2. Crear o actualizar el cliente (no crítico: si falla, el pedido
+        //    igual se guarda con los datos del cliente).
+        let clientId = null;
+        try {
+            const clientSnapshot = await conLimite(getDocs(query(clientsCollection, where('cedula', '==', cedula))), 10000);
             if (!clientSnapshot.empty) {
-                // Cliente existe, actualizar datos
                 clientId = clientSnapshot.docs[0].id;
-                const clientRef = clientSnapshot.docs[0].ref;
-                await updateDoc(clientRef, {
+                await conLimite(updateDoc(clientSnapshot.docs[0].ref, {
                     nombre: nombre,
                     celular: whatsapp,
                     ciudad: ciudad,
                     barrio: barrio || '',
                     direccion: direccion,
                     ultimaCompra: serverTimestamp()
-                });
+                }), 10000);
             } else {
-                // Cliente nuevo, crear
-                const newClientRef = await addDoc(clientsCollection, {
+                const newClientRef = await conLimite(addDoc(clientsCollection, {
                     cedula: cedula,
                     nombre: nombre,
                     celular: whatsapp,
@@ -3484,74 +3477,137 @@ document.addEventListener('DOMContentLoaded', () => {
                     direccion: direccion,
                     ultimaCompra: serverTimestamp(),
                     tenantId: 'boutique'
-                });
+                }), 10000);
                 clientId = newClientRef.id;
             }
+        } catch (clientErr) {
+            console.error('No se pudo guardar el cliente:', clientErr);
+        }
 
-            // 3. Crear pedido (comprobanteBase64 ya fue guardado en colección pública)
-            const pedidoData = {
-                clienteId: clientId,
-                clienteCedula: cedula,
-                clienteNombre: nombre,
-                clienteCelular: whatsapp,
-                clienteCiudad: ciudad,
-                clienteBarrio: barrio || '',
-                clienteDireccion: direccion,
-                observaciones: observaciones || '',
-                metodoPagoSolicitado: pago,
-                tipoTransferencia: pago === 'Transferencia' ? selectedTransferType : '',
-                comprobanteId: comprobanteId || '',
-                comprobanteBase64: comprobanteBase64,
-                items: cart.map(item => ({
-                    productoId: item.id || '',
-                    codigo: item.codigo || '',
-                    nombre: item.nombre || '',
-                    talla: item.talla || '',
-                    color: item.color || '',
-                    cantidad: item.cantidad || 0,
-                    precio: item.precio || 0,
-                    total: item.total || 0
-                })),
-                subtotalProductos: subtotal,
-                costoEnvio: costoEnvio,
-                totalPedido: total,
-                estado: "pendiente",
-                notificadoBot: false,
-                timestamp: serverTimestamp(),
-                origen: "web",
-                tipoVenta: isWholesaleActive ? "Mayorista" : "Detal",
-                tenantId: 'boutique'
-            };
+        // 3. Crear el pedido (lo crítico: es lo que ve la boutique).
+        const pedidoData = {
+            clienteId: clientId,
+            clienteCedula: cedula,
+            clienteNombre: nombre,
+            clienteCelular: whatsapp,
+            clienteCiudad: ciudad,
+            clienteBarrio: barrio || '',
+            clienteDireccion: direccion,
+            observaciones: observaciones || '',
+            metodoPagoSolicitado: pago,
+            tipoTransferencia: pago === 'Transferencia' ? selectedTransferType : '',
+            comprobanteId: comprobanteId || '',
+            comprobanteBase64: comprobanteBase64,
+            items: itemsPedido,
+            subtotalProductos: subtotal,
+            costoEnvio: costoEnvio,
+            totalPedido: total,
+            estado: "pendiente",
+            notificadoBot: false,
+            timestamp: serverTimestamp(),
+            origen: "web",
+            referencia: refCorta,
+            tipoVenta: isWholesaleActive ? "Mayorista" : "Detal",
+            tenantId: 'boutique'
+        };
 
-            const docRef = await addDoc(webOrdersCollection, pedidoData);
+        let pedidoGuardado = false;
+        try {
+            await conLimite(setDoc(pedidoRef, pedidoData), 30000);
+            pedidoGuardado = true;
+        } catch (err) {
+            console.error("Error al guardar pedido: ", err);
+            // Si la imagen hizo que el documento pasara el límite de Firestore,
+            // reintentar sin la copia de la imagen (ya está en 'comprobantes').
+            if (comprobanteBase64 && err && err.message !== 'timeout') {
+                try {
+                    await conLimite(setDoc(pedidoRef, { ...pedidoData, comprobanteBase64: '' }), 30000);
+                    pedidoGuardado = true;
+                } catch (err2) {
+                    console.error("Error al guardar pedido (sin imagen): ", err2);
+                }
+            }
+        }
 
-            // Actualizar contador de ventas en cada producto del pedido
-            await Promise.all(
-                cart
-                    .filter(item => item.id)
-                    .map(item =>
-                        updateDoc(doc(db, 'productos', item.id), {
-                            ventas: increment(item.cantidad || 1)
-                        }).catch(() => {}) // no interrumpir si falla un producto
-                    )
-            );
+        // 4. Mensaje de WhatsApp (ya con el link del comprobante guardado).
+        const fmt = n => n.toLocaleString('es-CO');
+        let waMsg = `🛍 *PEDIDO #${refCorta}* — Mishell'ES\n\n`;
+        waMsg += `👤 *${nombre}*\n`;
+        waMsg += `📞 ${whatsapp}\n`;
+        waMsg += `🆔 CC: ${cedula}\n`;
+        waMsg += `📍 ${ciudad}`;
+        if (barrio) waMsg += ', ' + barrio;
+        waMsg += `\n🏠 ${direccion}\n\n`;
+        waMsg += `🛒 *Productos:*\n`;
+        cart.forEach(item => {
+            const talla = item.talla && item.talla.toLowerCase() !== 'unica' && item.talla.toLowerCase() !== 'única' ? ' T:' + item.talla : '';
+            const color = item.color && item.color !== 'unico' ? ' C:' + item.color : '';
+            waMsg += `• ${item.nombre}${talla}${color} ×${item.cantidad} — $${fmt(item.total)}\n`;
+        });
+        waMsg += '\n';
+        waMsg += `💳 *Pago:* ${pago}`;
+        if (pago === 'Transferencia' && selectedTransferType) waMsg += ' / ' + selectedTransferType;
+        waMsg += '\n';
+        if (comprobanteId) {
+            waMsg += `📋 ${window.location.origin}/comprobante.html?id=${comprobanteId}\n`;
+        } else if (pago === 'Transferencia') {
+            waMsg += `📋 Comprobante: lo adjunto en este chat\n`;
+        }
+        if (costoEnvio > 0) {
+            waMsg += `\n📦 Subtotal: $${fmt(subtotal)}`;
+            waMsg += `\n🚗 Domicilio: $${fmt(costoEnvio)}`;
+            waMsg += `\n💰 *Total: $${fmt(total)}*`;
+        } else {
+            waMsg += `\n💰 *Total: $${fmt(total)}*`;
+            if (ciudad !== 'Montería') waMsg += '\n🚚 Envío por Interrapidísimo (coordinar con la tienda)';
+        }
+        if (observaciones) waMsg += `\n\n📝 ${observaciones}`;
+        if (!pedidoGuardado) waMsg += `\n\n⚠️ El pedido no quedó registrado en la web, por favor regístrenlo desde este mensaje.`;
+        const waUrl = `https://wa.me/573046084971?text=${encodeURIComponent(waMsg)}`;
 
+        restaurarBoton();
+
+        if (pedidoGuardado) {
             // 📊 Tracking: Compra completada
             analytics.trackPurchase({
-                orderId: docRef.id,
+                orderId: pedidoRef.id,
                 totalPedido: total,
                 metodoPagoSolicitado: pago,
-                items: pedidoData.items
+                items: itemsPedido
             });
 
-            // Mostrar pantalla de éxito ANTES de cerrar — el cliente la ve de inmediato
-            const checkoutForm = document.getElementById('checkout-form');
-            const checkoutSuccess = document.getElementById('checkout-success');
-            const continueBtn = document.getElementById('checkout-continue-btn');
+            // Contador de ventas por producto (no crítico; no se espera).
+            cart.filter(item => item.id).forEach(item => {
+                updateDoc(doc(db, 'productos', item.id), {
+                    ventas: increment(item.cantidad || 1)
+                }).catch(() => {});
+            });
+        } else {
+            showToast('No pudimos registrar tu pedido en la tienda (revisa tu conexión). Envíalo por WhatsApp para que no se pierda.', 'error', 8000);
+        }
 
-            if (checkoutForm) checkoutForm.style.display = 'none';
-            if (checkoutSuccess) checkoutSuccess.style.display = 'block';
+        // Pantalla final con el botón de WhatsApp (siempre, aunque el
+        // guardado haya fallado: así el pedido igual le llega a la tienda).
+        const checkoutForm = document.getElementById('checkout-form');
+        const checkoutSuccess = document.getElementById('checkout-success');
+        const continueBtn = document.getElementById('checkout-continue-btn');
+        const waBtn = document.getElementById('whatsapp-confirm-btn');
+        const successTitle = checkoutSuccess ? checkoutSuccess.querySelector('h3') : null;
+        const successMsg = checkoutSuccess ? checkoutSuccess.querySelector('.co-success-msg') : null;
+        const successSub = checkoutSuccess ? checkoutSuccess.querySelector('.co-success-sub') : null;
 
+        if (waBtn) waBtn.href = waUrl;
+        if (successTitle) successTitle.textContent = pedidoGuardado ? '¡Pedido registrado!' : 'Falta un paso';
+        if (successMsg) successMsg.textContent = pedidoGuardado
+            ? `Tu pedido #${refCorta} quedó guardado en la tienda.`
+            : 'No pudimos guardar tu pedido en la tienda por un problema de conexión.';
+        if (successSub) successSub.textContent = 'Toca el botón para enviarlo por WhatsApp' +
+            (pago === 'Transferencia' && !comprobanteId ? ' y adjunta ahí la foto de tu comprobante.' : '.');
+
+        if (checkoutForm) checkoutForm.style.display = 'none';
+        if (checkoutSuccess) checkoutSuccess.style.display = 'block';
+
+        if (pedidoGuardado) {
             // Cerrar el offcanvas del carrito (pero NO el modal — el cliente lo cierra)
             const cartOffcanvasEl = document.getElementById('cartOffcanvas');
             const cartOffcanvasInstance = bootstrap.Offcanvas.getInstance(cartOffcanvasEl) || bootstrap.Offcanvas.getOrCreateInstance(cartOffcanvasEl);
@@ -3565,24 +3621,22 @@ document.addEventListener('DOMContentLoaded', () => {
             coResetTransferState();
             document.getElementById('transfer-payment-section').style.display = 'none';
             document.querySelectorAll('.co-pay-card').forEach(b => b.classList.remove('active'));
+        }
 
-            // Al presionar "Listo" cerrar overlay y restaurar formulario
-            if (continueBtn) {
-                continueBtn.onclick = () => {
-                    closeCheckout();
-                    setTimeout(() => {
-                        if (checkoutForm) checkoutForm.style.display = '';
-                        if (checkoutSuccess) checkoutSuccess.style.display = 'none';
-                        coGoToStep(1, false);
-                    }, 350);
-                };
-            }
+        // Intentar abrir WhatsApp de una vez. Si el navegador lo bloquea
+        // (pasa en iPhone después de esperar el guardado), queda el botón.
+        try { window.open(waUrl, '_blank'); } catch (_) {}
 
-        } catch (err) {
-            console.error("Error al guardar pedido: ", err);
-            showToast('Error al procesar el pedido', 'error');
-            // Cerrar la ventana en blanco si el pedido falló
-            if (_waWindow) try { _waWindow.close(); } catch (_) {}
+        // Al presionar "Listo" cerrar overlay y restaurar formulario
+        if (continueBtn) {
+            continueBtn.onclick = () => {
+                closeCheckout();
+                setTimeout(() => {
+                    if (checkoutForm) checkoutForm.style.display = '';
+                    if (checkoutSuccess) checkoutSuccess.style.display = 'none';
+                    coGoToStep(1, false);
+                }, 350);
+            };
         }
     });
 
