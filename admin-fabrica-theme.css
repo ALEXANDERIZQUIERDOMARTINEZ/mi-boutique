@@ -674,6 +674,147 @@ body.dark-mode .db-fabrica .fdb-cmp-delta.is-down { color: #ff8a92; background: 
 }
 .db-fabrica .fdb-sale.is-void .fdb-sale-sub { color: #c62828; }
 
+/* Lo más vendido (dashboard de la tienda): tabla a todo el ancho */
+.db-fabrica .fdb-top {
+  grid-column: 1 / -1;
+  padding: 0.9rem 0 0.4rem;
+}
+.db-fabrica .fdb-top-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0 1.1rem 0.6rem;
+}
+.db-fabrica .fdb-top-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  margin-top: 0.1rem;
+}
+.db-fabrica .fdb-top-periodos {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--brand-100);
+}
+.db-fabrica .fdb-top-periodo {
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.db-fabrica .fdb-top-periodo.active {
+  background: var(--surface-raised);
+  color: var(--brand-700, var(--text-primary));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.db-fabrica .fdb-top-table-wrap { overflow-x: auto; }
+.db-fabrica .fdb-top-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.db-fabrica .fdb-top-table th {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.db-fabrica .fdb-top-table td {
+  padding: 0.55rem 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.db-fabrica .fdb-top-table tbody tr:last-child td { border-bottom: 0; }
+.db-fabrica .fdb-top-table th:first-child,
+.db-fabrica .fdb-top-table td:first-child { padding-left: 1.1rem; }
+.db-fabrica .fdb-top-table th:last-child,
+.db-fabrica .fdb-top-table td:last-child { padding-right: 1.1rem; }
+.db-fabrica .fdb-top-rank { width: 2.2rem; }
+.db-fabrica td.fdb-top-rank {
+  font-weight: 700;
+  color: var(--text-tertiary);
+}
+.db-fabrica tr.is-podio td.fdb-top-rank { color: var(--brand-600); }
+.db-fabrica .fdb-top-prod {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.db-fabrica .fdb-top-thumb {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--brand-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-600);
+  font-size: 0.9rem;
+}
+/* La columna "Prenda" toma el espacio libre y corta con "…" lo que no
+   quepa; las columnas de números quedan del ancho de su contenido. */
+.db-fabrica .fdb-top-table td.fdb-top-cell-prod {
+  width: 100%;
+  max-width: 0;
+}
+.db-fabrica .fdb-top-prod > div { min-width: 0; flex: 1; }
+.db-fabrica .fdb-top-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-fabrica .fdb-top-detail {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-fabrica .fdb-top-table td:not(.fdb-top-cell-prod) { white-space: nowrap; }
+.db-fabrica .fdb-top-units { font-weight: 700; }
+.db-fabrica .fdb-top-stock.is-low { color: #c27c0e; font-weight: 700; }
+.db-fabrica .fdb-top-stock.is-out { color: #c62828; font-weight: 700; }
+.db-fabrica .fdb-top-more {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
+  padding: 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brand-600);
+  cursor: pointer;
+}
+@media (max-width: 575.98px) {
+  .db-fabrica .fdb-top-col-money { display: none; }
+  .db-fabrica .fdb-top-table th,
+  .db-fabrica .fdb-top-table td { padding-left: 0.35rem; padding-right: 0.35rem; }
+  .db-fabrica .fdb-top-table th:first-child,
+  .db-fabrica .fdb-top-table td:first-child { padding-left: 0.9rem; }
+  .db-fabrica .fdb-top-table th:last-child,
+  .db-fabrica .fdb-top-table td:last-child { padding-right: 0.9rem; }
+  .db-fabrica .fdb-top-thumb { width: 32px; height: 32px; }
+  .db-fabrica .fdb-top-rank { width: 1.6rem; }
+}
+
 @media (min-width: 992px) {
   .db-fabrica .fdb-hello { font-size: 1.4rem; }
   .db-fabrica .fdb-sales { padding: 1.25rem 1.4rem 1.1rem; }
