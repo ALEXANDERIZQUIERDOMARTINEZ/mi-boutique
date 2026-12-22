@@ -3563,7 +3563,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (observaciones) waMsg += `\n\n📝 ${observaciones}`;
         if (!pedidoGuardado) waMsg += `\n\n⚠️ El pedido no quedó registrado en la web, por favor regístrenlo desde este mensaje.`;
-        const waUrl = `https://wa.me/573046084971?text=${encodeURIComponent(waMsg)}`;
+        const waUrl = `https://wa.me/573017850041?text=${encodeURIComponent(waMsg)}`;
 
         restaurarBoton();
 
