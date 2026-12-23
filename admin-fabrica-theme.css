@@ -5240,6 +5240,16 @@ body.dark-mode .db-fabrica .fdb-bp-meta .fdb-bp-paid { color: #6fd3a0; }
    agrega 1 al ticket, la cifra rosa dice cuántas van y "−" quita una.
    Abajo, cuánto va de esta prenda en el ticket y "Listo". */
 .vsel-modal .modal-content { border-radius: 20px; overflow: hidden; }
+/* Entrada rápida (solo visual): no usa la transición de Bootstrap, que
+   bloquea abrir/cerrar mientras corre. */
+@keyframes vselEntrada {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.vsel-modal.show .modal-dialog { animation: vselEntrada 0.14s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .vsel-modal.show .modal-dialog { animation: none; }
+}
 .vsel-modal .modal-header { align-items: flex-start; padding: 1.1rem 1.35rem 0.9rem; }
 .vsel-modal .vsel-head { min-width: 0; }
 .vsel-modal .modal-title {
