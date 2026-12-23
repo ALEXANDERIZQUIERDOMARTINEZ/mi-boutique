@@ -1189,7 +1189,7 @@ export function init(ctx) {
                     if (celular) {
                         let tel = celular;
                         if (tel.startsWith('57')) tel = tel.substring(2);
-                        openWhatsApp(`https://wa.me/57${tel}?text=${encodeURIComponent(msg)}`);
+                        openWhatsApp(`https://api.whatsapp.com/send?phone=57${tel}&text=${encodeURIComponent(msg)}`);
                         showToast('Cotización enviada. Queda pendiente hasta que el cliente confirme.', 'success');
                     } else {
                         showToast('Cotización guardada como pendiente. El cliente no tiene celular registrado, compártela manualmente.', 'success');
@@ -2053,7 +2053,7 @@ export function init(ctx) {
 
             const numero = formatearNumeroWhatsapp(ventaData.clienteCelular);
             const texto = encodeURIComponent(`${mensaje}\n(Adjunta el PDF "${fileName}" que se acaba de descargar)`);
-            const waUrl = `https://wa.me/${numero}?text=${texto}`;
+            const waUrl = `https://api.whatsapp.com/send?phone=${numero}&text=${texto}`;
             window.open(waUrl, '_blank');
             showToast('Se descargó el PDF. Adjúntalo manualmente en el chat de WhatsApp que se abrió.', 'info');
         }
