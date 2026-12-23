@@ -284,7 +284,7 @@ export function init(ctx) {
                 }
 
                 // Abrir WhatsApp
-                const whatsappUrl = `https://wa.me/573046084971?text=${encodeURIComponent(mensaje)}`;
+                const whatsappUrl = `https://api.whatsapp.com/send?phone=573046084971&text=${encodeURIComponent(mensaje)}`;
                 openWhatsApp(whatsappUrl);
 
                 showToast("✅ Cierre guardado! Enviando por WhatsApp...", 'success');

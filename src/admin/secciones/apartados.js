@@ -356,7 +356,7 @@ ${saldo > 0 ? '¿Cuándo podrías realizar el siguiente abono? 😊' : '🎉 ¡T
             const mensajeCodificado = encodeURIComponent(mensaje);
 
             // Abrir WhatsApp
-            const whatsappUrl = `https://wa.me/57${whatsappLimpio}?text=${mensajeCodificado}`;
+            const whatsappUrl = `https://api.whatsapp.com/send?phone=57${whatsappLimpio}&text=${mensajeCodificado}`;
             console.log('🌐 [WhatsApp] URL final:', whatsappUrl);
             console.log('🚀 [WhatsApp] Abriendo WhatsApp...');
 

@@ -1667,7 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         let tel = orderData.clienteCelular.replace(/\D/g, '');
                         if (tel.startsWith('57')) tel = tel.substring(2);
                         modal.hide();
-                        openWhatsApp(`https://wa.me/57${tel}?text=${encodeURIComponent(msg)}`);
+                        openWhatsApp(`https://api.whatsapp.com/send?phone=57${tel}&text=${encodeURIComponent(msg)}`);
                         showToast('Pedido actualizado y abriendo WhatsApp...', 'success');
                     } catch (err) { console.error('Error WA:', err); showToast('Error al procesar el pedido', 'error'); }
                 };
@@ -1694,7 +1694,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 let tel = rd.celular.replace(/\D/g, '');
                 if (tel.startsWith('57')) tel = tel.substring(2);
-                setTimeout(() => { openWhatsApp(`https://wa.me/57${tel}?text=${encodeURIComponent(msg)}`); showToast(`Notificando a ${nombreRepartidor}...`, 'info'); }, 1000);
+                setTimeout(() => { openWhatsApp(`https://api.whatsapp.com/send?phone=57${tel}&text=${encodeURIComponent(msg)}`); showToast(`Notificando a ${nombreRepartidor}...`, 'info'); }, 1000);
             } catch (err) { console.error('Error notificar repartidor:', err); showToast('Error al notificar al repartidor', 'error'); }
         }
 
@@ -4430,16 +4430,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ventas → src/admin/secciones/ventas.js. window.asegurarModuloVentas()
     // lo carga desde otras partes que necesitan el carrito (pedidos web,
     // modal de variaciones, factura tras un abono) antes de entrar a Ventas.
-    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=13'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
+    window.asegurarModuloVentas = cargarSeccionDiferida('#ventas', () => import('./src/admin/secciones/ventas.js?v=14'), { actualizarStock, apartadosCollection, aplicarFormatoDinero, coincideVariacion, cotizacionesCollection, crearCalendarioVentas, db, eliminarFormatoNumero, esProveedorBoutique, facturaAccionesModalInstance, facturaPreguntaModalInstance, formatoMoneda, loadExternalLib, localProductsMap, openWhatsApp, precioDetalEfectivo, reconciliarStockEdicionVenta, repartidoresMap, salesCollection, showToast, subscribeCategories, viewSaleModalInstance });
     // Apartados → src/admin/secciones/apartados.js
-    cargarSeccionDiferida('#apartados', () => import('./src/admin/secciones/apartados.js?v=5'), { abonoApartadoModalInstance, actualizarStock, apartadosCollection, db, eliminarFormatoNumero, formatoMoneda, localProductsMap, openWhatsApp, showToast, verApartadoModalInstance });
+    cargarSeccionDiferida('#apartados', () => import('./src/admin/secciones/apartados.js?v=6'), { abonoApartadoModalInstance, actualizarStock, apartadosCollection, db, eliminarFormatoNumero, formatoMoneda, localProductsMap, openWhatsApp, showToast, verApartadoModalInstance });
     // Finanzas (versión anterior: ingresos/gastos y cierre de caja) →
     // src/admin/secciones/finanzas-caja.js. Su pantalla ya no existe en
     // admin.html, pero igual consultaba las ventas del día al abrir el panel
     // y escuchaba todos los movimientos financieros al entrar a Finanzas.
     // Solo se carga si vuelve a aparecer alguno de sus elementos.
     if (['form-cierre-caja', 'form-add-income', 'form-add-expense', 'closing-today-view', 'lista-historial-cierres'].some(id => document.getElementById(id))) {
-        cargarSeccionDiferida(null, () => import('./src/admin/secciones/finanzas-caja.js?v=3'), { alEntrarSeccion, closingsCollection, db, eliminarFormatoNumero, financesCollection, formatoMoneda, openWhatsApp, salesCollection, showToast });
+        cargarSeccionDiferida(null, () => import('./src/admin/secciones/finanzas-caja.js?v=4'), { alEntrarSeccion, closingsCollection, db, eliminarFormatoNumero, financesCollection, formatoMoneda, openWhatsApp, salesCollection, showToast });
     }
 
     // ========================================================================

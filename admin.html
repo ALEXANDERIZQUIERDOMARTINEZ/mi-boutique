@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="admin-styles.css?v=2.6.4">
     <!-- Mismo tema que admin-fabrica.html (colores, Poppins, tarjetas, menú
          "Más" en el celular y modo oscuro). Todo va bajo body.fab-page. -->
-    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.53">
+    <link rel="stylesheet" href="admin-fabrica-theme.css?v=1.9.54">
 
     <!-- Logo/Icon -->
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -3163,7 +3163,10 @@
     <!-- Elegir talla/color de una prenda en la caja: un toque en el color
          agrega 1 unidad al ticket, "−" la quita. Los <select> ocultos y el
          botón "Añadir" siguen existiendo porque el resto del flujo los usa. -->
-    <div class="modal fade vsel-modal" id="selectVariationModal" tabindex="-1" aria-labelledby="selectVariationModalTitle" aria-hidden="true">
+    <!-- Sin "fade": la animación de Bootstrap bloquea los toques mientras corre
+         (abrir/cerrar se ignoraba si se tocaba rápido). La entrada la hace
+         una animación CSS corta que no bloquea nada (ver .vsel-modal). -->
+    <div class="modal vsel-modal" id="selectVariationModal" tabindex="-1" aria-labelledby="selectVariationModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -4522,7 +4525,7 @@
 
     <script src="connection-status.js?v=1.0.0" defer></script>
     <script src="src/core/sonidos.js?v=1" defer></script>
-    <script type="module" src="admin.js?v=4.2.20"></script>
+    <script type="module" src="admin.js?v=4.2.21"></script>
     <script type="module" src="admin-auth-init.js?v=1.3.7"></script>
     <script type="module" src="auditoria.js?v=1.1.0"></script>
 
