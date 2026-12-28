@@ -2660,15 +2660,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!productListTableBody) return;
             let unidadesTotales = 0;
             let bajoStockCount = 0;
+            let conStockCount = 0;
             localProductsMap.forEach(d => {
                 const st = obtenerStockTotalProducto(d);
                 unidadesTotales += st;
                 if (st <= UMBRAL_BAJO) bajoStockCount++;
+                if (st > 0) conStockCount++;
             });
             const resumenEl = document.getElementById('prod-resumen');
             if (resumenEl) resumenEl.textContent = `${localProductsMap.size} producto${localProductsMap.size === 1 ? '' : 's'} · ${unidadesTotales.toLocaleString('es-CO')} und`;
             const bajoCountEl = document.getElementById('prod-bajo-count');
             if (bajoCountEl) bajoCountEl.textContent = bajoStockCount ? bajoStockCount : '';
+            const conStockCountEl = document.getElementById('prod-con-stock-count');
+            if (conStockCountEl) conStockCountEl.textContent = conStockCount ? conStockCount : '';
 
             // Conserva cuántas tarjetas había cargadas (un cambio de stock no
             // devuelve la lista al principio).
@@ -4151,6 +4155,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const categorySelectInventory = document.getElementById('filter-category-inventory');
         const supplierSelectInventory = document.getElementById('filter-supplier-inventory');
         const lowStockCheckbox = document.getElementById('filter-low-stock-inventory');
+        const inStockCheckbox = document.getElementById('filter-in-stock-inventory');
         const clearFiltersBtn = document.getElementById('clear-filters-inventory');
         const inventoryBody = document.getElementById('lista-inventario-productos');
 
@@ -4208,6 +4213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const categoryVal = categorySelectInventory ? categorySelectInventory.value : '';
             const supplierVal = supplierSelectInventory ? supplierSelectInventory.value : '';
             const showLowStockOnly = lowStockCheckbox ? lowStockCheckbox.checked : false;
+            const showInStockOnly = inStockCheckbox ? inStockCheckbox.checked : false;
             const out = [];
             localProductsMap.forEach((product, id) => {
                 if (searchVal) {
@@ -4220,6 +4226,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (supplierVal && String(product.proveedor ?? '').trim() !== supplierVal) return;
                 // Switch "pocas unidades": solo productos con stock <= 2
                 if (showLowStockOnly && obtenerStockTotalProducto(product) > 2) return;
+                // "Con stock": solo productos con al menos 1 unidad
+                if (showInStockOnly && obtenerStockTotalProducto(product) <= 0) return;
                 out.push([id, product]);
             });
             return out;
@@ -4240,12 +4248,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (categorySelectInventory) categorySelectInventory.addEventListener('change', applyInventoryFilters);
         if (supplierSelectInventory) supplierSelectInventory.addEventListener('change', applyInventoryFilters);
         if (lowStockCheckbox) lowStockCheckbox.addEventListener('change', applyInventoryFilters);
+        if (inStockCheckbox) inStockCheckbox.addEventListener('change', applyInventoryFilters);
         if (clearFiltersBtn) {
             clearFiltersBtn.addEventListener('click', () => {
                 if (searchInputInventory) searchInputInventory.value = '';
                 if (categorySelectInventory) categorySelectInventory.value = '';
                 if (supplierSelectInventory) supplierSelectInventory.value = '';
                 if (lowStockCheckbox) lowStockCheckbox.checked = false;
+                if (inStockCheckbox) inStockCheckbox.checked = false;
                 applyInventoryFilters();
             });
         }
